@@ -3,8 +3,15 @@ import type { LLMGenerateRequest } from "@/lib/llm/types"
 import type { RewriteContext } from "@/lib/rewrite/context"
 import type { Draft, Sentence } from "@/lib/schemas/draft"
 import type { JobProfile, ProjectPick } from "@/lib/schemas/job"
+import type { Vault } from "@/lib/schemas/vault"
+import { confirmDetails } from "../helpers/e2e"
+import { loadAlexVault, loadResumeOnlyVault } from "../vault/helpers"
 
-export { loadAlexVault, loadResumeOnlyVault } from "../vault/helpers"
+export { loadAlexVault, loadResumeOnlyVault }
+
+/** The same people after they said yes to their job headers, schools and project details. */
+export const loadReviewedAlexVault = (): Vault => confirmDetails(loadAlexVault())
+export const loadReviewedResumeOnlyVault = (): Vault => confirmDetails(loadResumeOnlyVault())
 
 export const CANVAS_FLOW = "proj_canvas-flow"
 export const MOTION_TOKENS = "proj_motion-tokens"

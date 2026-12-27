@@ -1,5 +1,6 @@
+import { REMOVED_WORDING } from "@/lib/check/wording"
 import type { ApplicationRecord } from "@/lib/schemas/application"
-import { sentencePath, type Removed } from "@/lib/schemas/tailor"
+import { sentencePath } from "@/lib/schemas/tailor"
 import { runCheck } from "@/lib/tailor/checked"
 import { outputVault } from "@/lib/tailor/output-vault"
 import type { TailorDeps } from "@/lib/tailor/ports"
@@ -12,13 +13,6 @@ type Failure = { ok: false; status: number; code: string; error: string }
 const fail = (status: number, code: string, error: string): Failure => ({ ok: false, status, code, error })
 
 const CHECK_DOWN = fail(503, "ai_down", "We could not check the text right now. Nothing was changed. Please try again.")
-
-const DETAILS: Record<Removed["reason"], string> = {
-  unknown_fact: "This uses something that is not in your confirmed facts.",
-  unconfirmed_fact: "This uses a fact you have not confirmed yet.",
-  number_mismatch: "A number in this sentence is not in your confirmed facts.",
-  unsupported: "Your confirmed facts do not back this sentence up.",
-}
 
 export interface CheckContext {
   record: ApplicationRecord
@@ -71,7 +65,7 @@ export async function editText(
   const [kept] = draftTexts(checked.clean)
   if (kept?.text !== text) {
     const reason = checked.removed[0]?.reason ?? "unsupported"
-    return { ok: true, record: null, result: { status: "unsupported", reason, detail: DETAILS[reason] } }
+    return { ok: true, record: null, result: { status: "unsupported", reason, detail: REMOVED_WORDING[reason] } }
   }
 
   const state = checked.states[kept.path]

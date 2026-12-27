@@ -1,5 +1,6 @@
 import type { JobProfile, ProjectPick } from "@/lib/schemas/job"
 import type { Fact, FactKind, Vault } from "@/lib/schemas/vault"
+import { usableVault } from "@/lib/vault/usable"
 
 export interface RewriteFact {
   id: string
@@ -37,11 +38,8 @@ export interface BuildRewriteContextInput {
   picks: ProjectPick[]
 }
 
-/** The single place where unconfirmed facts are filtered out. */
 function toRewriteFacts(facts: Fact[]): RewriteFact[] {
-  return facts
-    .filter((fact) => fact.confirmed === true)
-    .map((fact) => ({ id: fact.id, text: fact.text, kind: fact.kind }))
+  return facts.map((fact) => ({ id: fact.id, text: fact.text, kind: fact.kind }))
 }
 
 /** Lowercased alphanumeric words; "prefers-reduced-motion" becomes three words, "c++" stays one. */
@@ -89,7 +87,9 @@ function unique(values: string[]): string[] {
   return result
 }
 
-export function buildRewriteContext({ vault, job, picks }: BuildRewriteContextInput): RewriteContext {
+/** Starts from `usableVault`, so nothing unconfirmed can reach the prompt whatever the caller passes in. */
+export function buildRewriteContext({ vault: whole, job, picks }: BuildRewriteContextInput): RewriteContext {
+  const vault = usableVault(whole)
   const requirementsById = new Map(job.requirements.map((requirement) => [requirement.id, requirement]))
   const seenProjectIds = new Set<string>()
   const projects: RewriteProjectContext[] = []

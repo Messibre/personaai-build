@@ -40,6 +40,13 @@ describe("confirmAnswer", () => {
     expect(fact?.evidence).toBeUndefined()
   })
 
+  it("does not trust the browser: words the quote does not carry are the user's own", () => {
+    const vault = confirmAnswer(makeVault(), PROJECT_ID, "hard", { text: "I led 40 engineers at Google.", edited: false, evidence: EVIDENCE })
+    const fact = getAnswerFact(project(vault), "hard")
+    expect(fact).toMatchObject({ source: "user", confirmed: true })
+    expect(fact?.evidence).toBeUndefined()
+  })
+
   it("stores a typed-from-scratch answer as source user and maps happened to outcome", () => {
     const vault = confirmAnswer(makeVault(), PROJECT_ID, "happened", { text: "Teams adopted it.", edited: true })
     expect(getAnswerFact(project(vault), "happened")).toMatchObject({ kind: "outcome", source: "user", confirmed: true })

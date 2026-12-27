@@ -66,7 +66,7 @@ describe("editText", () => {
     })
     const { record, result } = await edited(context(sampleVault(), refuse))
     expect(record).toBeNull()
-    expect(result).toEqual({ status: "unsupported", reason: "number_mismatch", detail: "A number in this sentence is not in your confirmed facts." })
+    expect(result).toEqual({ status: "unsupported", reason: "number_mismatch", detail: "A number in this sentence does not match your confirmed facts." })
   })
 
   it("changes nothing when the checker breaks or swaps the text", async () => {

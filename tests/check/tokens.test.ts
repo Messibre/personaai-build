@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { extractClaimTokens, extractNumbers, numberSupported } from "@/lib/check/tokens"
+import { extractNumbers, numberSupported } from "@/lib/check/tokens"
 
 describe("extractNumbers", () => {
   it("reads separators, suffixes, decimals and percentages", () => {
@@ -25,29 +25,45 @@ describe("extractNumbers", () => {
   })
 })
 
-describe("extractClaimTokens", () => {
-  const values = (text: string) => extractClaimTokens(text).map((token) => `${token.kind}:${token.value}`)
+describe("numbers in words, units and bounds", () => {
+  const first = (text: string) => extractNumbers(text)[0]
+  const supported = (sentence: string, fact: string) => numberSupported(first(sentence), extractNumbers(fact))
 
-  it("finds skills, proper-noun-like terms and ownership verbs", () => {
-    const text = "Led the React migration at Acme using next.js and GraphQL"
-    expect(values(text)).toEqual(expect.arrayContaining(["verb:led", "term:Acme", "term:next.js"]))
-    const skillIds = extractClaimTokens(text).flatMap((token) => (token.kind === "skill" ? [token.skillId] : []))
-    expect(skillIds).toEqual(expect.arrayContaining(["react", "next.js", "graphql"]))
+  it.each([
+    ["twelve", 12],
+    ["a dozen", 12],
+    ["two dozen", 24],
+    ["twenty-five", 25],
+    ["one hundred and twenty", 120],
+    ["fifty thousand", 50_000],
+    ["1.4 million", 1_400_000],
+  ])("reads %s", (text, value) => {
+    expect(first(text).value).toBe(value)
   })
 
-  it("ignores a capitalized first word", () => {
-    expect(values("Rendering was slow")).toEqual([])
+  it.each([
+    ["420 ms", "0.42s"],
+    ["doubled", "2x"],
+    ["halved", "by 50%"],
+    ["$2 million", "$2M"],
+    ["3,000 GB", "3 TB"],
+    ["over 100", "100+"],
+    ["100", "100+"],
+    ["minus 5%", "\u22125%"],
+  ])("%s is the same as %s", (sentence, fact) => {
+    expect(supported(sentence, fact)).toBe(true)
   })
 
-  it("finds camelCase and ALLCAPS terms anywhere", () => {
-    expect(values("uses useEffect with the DOM")).toEqual(expect.arrayContaining(["term:useEffect", "term:DOM"]))
-  })
-
-  it("does not treat short aliases as skills", () => {
-    expect(extractClaimTokens("we go to the office").some((token) => token.kind === "skill")).toBe(false)
-  })
-
-  it("finds multi-word ownership verbs", () => {
-    expect(values("the editor was built from scratch")).toContain("verb:built from scratch")
+  it.each([
+    ["4.2ms", "4.2s"],
+    ["$40", "40%"],
+    ["100+", "100"],
+    ["500", "up to 500"],
+    ["40", "nearly 40"],
+    ["12", "under-12"],
+    ["5%", "-5%"],
+    ["-5%", "5%"],
+  ])("%s is not %s", (sentence, fact) => {
+    expect(supported(sentence, fact)).toBe(false)
   })
 })

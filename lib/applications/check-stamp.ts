@@ -4,11 +4,12 @@ import type { Draft } from "@/lib/schemas/draft"
 import type { SentenceState } from "@/lib/schemas/tailor"
 import type { Vault } from "@/lib/schemas/vault"
 import { outputVault } from "@/lib/tailor/output-vault"
+import { nameNeedsConfirm } from "@/lib/vault/usable"
 import { draftTexts, type DraftText } from "./draft-texts"
 
 export const CHECK_VALID_MS = 7 * 24 * 60 * 60 * 1000
 
-export type BlockedReason = null | "not_checked" | "facts_changed" | "check_expired"
+export type BlockedReason = null | "not_checked" | "facts_changed" | "check_expired" | "name_not_confirmed"
 
 /** Same content, same text, whatever order the keys are in. */
 function canonicalJson(value: unknown): string {
@@ -108,6 +109,8 @@ export function textStandings(record: ApplicationRecord, vault: Vault): Array<Dr
  * exact draft was checked, that every sentence passed, and that every fact behind it is unchanged.
  */
 export function blockedReason(record: ApplicationRecord, vault: Vault, now: Date = new Date()): BlockedReason {
+  // Every page and resume carries the name, so nobody may publish one the user has not looked at.
+  if (nameNeedsConfirm(vault)) return "name_not_confirmed"
   const { check, draft } = record
   if (check.draftHash !== draftHash(draft)) return "not_checked"
 

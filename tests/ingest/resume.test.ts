@@ -103,7 +103,7 @@ describe("extractResume", () => {
     expect(result.ok && result.data.projects[0].facts).toHaveLength(1)
   })
 
-  it("drops a real quote that carries an invented number", async () => {
+  it("shows the quote itself when the wording carries an invented number", async () => {
     const result = await extractResume(
       client({
         ...empty,
@@ -120,8 +120,7 @@ describe("extractResume", () => {
     )
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.data.projects[0].facts).toEqual([])
-    expect(result.data.dropped).toBe(1)
+    expect(result.data.projects[0].facts.map((fact) => fact.text)).toEqual(["used by 45+ product teams across web"])
   })
 
   it("cannot be talked into facts the malicious resume does not contain", async () => {
@@ -227,5 +226,75 @@ describe("extractResume", () => {
     const llm = new MockClient({ responses: [{ ok: false, error: { kind: "rate_limited", retryable: true } }] })
     const result = await extractResume(llm, resume)
     expect(result).toEqual({ ok: false, error: { kind: "llm", error: { kind: "rate_limited", retryable: true } } })
+  })
+
+  describe("names, dates and wording must come from the resume", () => {
+    const text = [
+      "Robin Vale. Engineer at Fern Labs, 2019 to 2021.",
+      "Did not lead the platform team. Helped build a kite tracker in Rust.",
+      "Westmere College",
+    ].join("\n")
+    const job = { company: "Fern Labs", title: "Engineer", start: "2019", end: "2021", evidence: "Engineer at Fern Labs", facts: [] }
+
+    it("drops an invented company, title, school or skill", async () => {
+      const result = await extractResume(
+        client({
+          projects: [],
+          experience: [job, { ...job, company: "Google" }, { ...job, title: "Head of Engineering" }],
+          education: [{ institution: "Oxford", evidence: "Westmere College" }, { institution: "Westmere College", evidence: "Westmere College" }],
+          skills: [{ name: "Kubernetes", evidence: "Rust" }, { name: "Rust", evidence: "Rust" }],
+        }),
+        text,
+      )
+      if (!result.ok) throw new Error("expected data")
+      expect(result.data.experience.map((item) => [item.company, item.title, item.confirmed])).toEqual([["Fern Labs", "Engineer", false]])
+      expect(result.data.education.map((item) => [item.institution, item.confirmed])).toEqual([["Westmere College", false]])
+      expect(result.data.skills.map((item) => item.name)).toEqual(["Rust"])
+      expect(result.data.dropped).toBe(4)
+    })
+
+    it("leaves out only the date, degree or tool that is not there", async () => {
+      const result = await extractResume(
+        client({
+          experience: [{ ...job, start: "2009" }],
+          education: [{ institution: "Westmere College", degree: "PhD", evidence: "Westmere College" }],
+          projects: [{ name: "kite tracker", techs: ["Rust", "Go"], evidence: "kite tracker", facts: [] }],
+          skills: [],
+        }),
+        text,
+      )
+      if (!result.ok) throw new Error("expected data")
+      expect(result.data.experience[0].start).toBeUndefined()
+      expect(result.data.experience[0].end).toBe("2021")
+      expect(result.data.education[0].degree).toBeUndefined()
+      expect(result.data.projects[0]).toMatchObject({ techs: ["Rust"], detailsConfirmed: false })
+    })
+
+    it("uses the quote when the wording says more, and refuses a quote cut out of a negation", async () => {
+      const result = await extractResume(
+        client({
+          ...empty,
+          experience: [
+            {
+              ...job,
+              facts: [
+                { text: "Led a kite tracker in Rust", kind: "built", evidence: "Helped build a kite tracker in Rust" },
+                { text: "Lead the platform team", kind: "role", evidence: "lead the platform team" },
+              ],
+            },
+          ],
+        }),
+        text,
+      )
+      if (!result.ok) throw new Error("expected data")
+      expect(result.data.experience[0].facts.map((item) => item.text)).toEqual(["Helped build a kite tracker in Rust"])
+    })
+
+    it("keeps resume text out of a parse error", async () => {
+      const broken = `{"experience": "Robin Vale secret phone 555"`
+      const result = await extractResume(client(broken, broken), text)
+      expect(result.ok).toBe(false)
+      expect(JSON.stringify(result)).not.toMatch(/Robin|555/)
+    })
   })
 })

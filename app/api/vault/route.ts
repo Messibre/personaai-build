@@ -1,15 +1,14 @@
 import { z } from "zod"
 import { getKV, keys } from "@/lib/kv"
-import { pageUrl } from "@/lib/schemas/page"
 import { vaultSchema } from "@/lib/schemas/vault"
 import { ONE_MINUTE_MS, withGuards, withRateLimit } from "@/lib/security/guard"
 import { limitResponse, takeDaily } from "@/lib/security/limits"
 import { crossSiteResponse, endAllSessions, endSession, isCrossSite, privateJson, startSession, type Session } from "@/lib/session/session"
 import { reconcilePreferences } from "@/lib/tailor/preferences"
-import { deleteTasks, listPublicPages } from "@/lib/vault/contents"
+import { deleteTasks } from "@/lib/vault/contents"
 import { linkView, locked, problem, readBody, storageFailure, withSession } from "@/lib/vault/http"
 import { deleteAllApplications } from "@/lib/applications/store"
-import { removePagesForVault, type RemovedPage } from "@/lib/publish"
+import { leavePagesOnline, removePagesForVault, type RemovedPage } from "@/lib/publish"
 import { createVault, loadVault, readLink, removeVault, saveVault } from "@/lib/vault/repo"
 
 export const runtime = "nodejs"
@@ -83,9 +82,7 @@ async function remove(request: Request, session: Session): Promise<Response> {
   const { vaultId, linkHash } = session
   const kv = getKV()
 
-  const pages: RemovedPage[] = body.data.removePages
-    ? await removePagesForVault(vaultId)
-    : (await listPublicPages(vaultId, kv)).map((page) => ({ url: pageUrl(page) ?? "", jobTitle: page.jobTitle, removed: false }))
+  const pages: RemovedPage[] = await (body.data.removePages ? removePagesForVault(vaultId) : leavePagesOnline(vaultId))
   await removeVault(vaultId, kv)
   await deleteTasks(vaultId, kv)
   await deleteAllApplications(vaultId, kv)

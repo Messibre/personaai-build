@@ -95,14 +95,17 @@ export class FileKV implements KV {
     await Promise.all(
       keys.map((key) =>
         this.exclusive(key, async () => {
-          try {
-            await fs.rm(this.file(key), { force: true })
-          } catch {
-            throw new StorageError("io", "Storage could not be written.")
-          }
+          await this.remove(key)
         }),
       ),
     )
+  }
+  private async remove(key: string) {
+    try {
+      await fs.rm(this.file(key), { force: true })
+    } catch {
+      throw new StorageError("io", "Storage could not be written.")
+    }
   }
   async increment(key: string, ttlSeconds: number) {
     return this.exclusive(key, async () => {
@@ -116,7 +119,9 @@ export class FileKV implements KV {
     await this.exclusive(key, async () => {
       const members = new Set((await this.read(key))?.members ?? [])
       change(members)
-      await this.write({ key, members: [...members] })
+      // As in Redis, a set without members does not exist.
+      if (members.size === 0) await this.remove(key)
+      else await this.write({ key, members: [...members] })
     })
   }
   async addToSet(key: string, member: string) {

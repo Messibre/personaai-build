@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { LLMGenerateRequest } from "@/lib/llm/types"
 import { REWRITE_SYSTEM_PROMPT, rewriteForJob } from "@/lib/rewrite/rewrite"
 import type { JobProfile } from "@/lib/schemas/job"
-import { leadFollowingClient, loadAlexVault, uxJob, uxPicks } from "./helpers"
+import { leadFollowingClient, loadReviewedAlexVault as loadAlexVault, uxJob, uxPicks } from "./helpers"
 
 const RAW_POSTING_MARKER = "ZZRAWPOSTING4410"
 const RAW_POSTING = `${RAW_POSTING_MARKER}: We want a rockstar ninja who thrives in a fast-paced family. Apply today.`

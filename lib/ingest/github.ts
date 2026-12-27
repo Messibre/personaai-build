@@ -74,6 +74,7 @@ export function repoToProjectDraft(dive: RepoDeepDive): Project {
     ...(topLanguage ? { primaryLanguage: topLanguage } : {}),
     stats: { stars: dive.stars, forks: dive.forks },
     techs,
+    detailsConfirmed: false,
     facts,
     sourceSnapshot: {
       ...(dive.readme ? { readme: dive.readme } : {}),
