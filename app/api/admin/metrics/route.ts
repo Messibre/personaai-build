@@ -1,72 +1,40 @@
-import { createHash, randomUUID, timingSafeEqual } from "node:crypto"
-import { MAX_RETURN_WINDOW_MS, MIN_RETURN_GAP_MS, accurateShare, computeLoopMetrics, headline, toCsv } from "@/lib/metrics/return-loop"
-import type { Vault } from "@/lib/schemas/vault"
-import { getServerVaultStore } from "@/lib/vault/index"
+import { loadVaultsForMetrics } from "@/lib/metrics/load"
+import {
+  MAX_RETURN_WINDOW_MS,
+  MIN_RETURN_GAP_MS,
+  accurateShare,
+  computeLoopMetrics,
+  headline,
+  toCsv,
+  withoutIdentity,
+} from "@/lib/metrics/return-loop"
+import { requireAdmin } from "@/lib/security/admin"
+import { ONE_MINUTE_MS, withRateLimit } from "@/lib/security/guard"
+import { privateJson } from "@/lib/session/session"
+import { storageFailure } from "@/lib/vault/http"
 
-/*
- * Admin-only. Requires `Authorization: Bearer <ADMIN_TOKEN>`; without ADMIN_TOKEN configured the
- * route is closed (503). The response never contains vault ids (they are access secrets), emails,
- * facts, posting text or posting hashes: only names, counts, timestamps and feedback.
- */
+/* Needs `Authorization: Bearer <ADMIN_TOKEN>`. What the answer may contain: see "Privacy" in lib/metrics/README.md. */
 
 export const runtime = "nodejs"
 
-const READ_CONCURRENCY = 10
+export const GET = withRateLimit(handle, { route: "admin/metrics", max: 30, windowMs: ONE_MINUTE_MS })
 
-function json(status: number, body: Record<string, unknown>): Response {
-  return Response.json(body, { status, headers: { "Cache-Control": "no-store" } })
-}
+async function handle(request: Request): Promise<Response> {
+  const refused = await requireAdmin(request)
+  if (refused) return refused
 
-function digest(value: string): Buffer {
-  return createHash("sha256").update(value).digest()
-}
-
-function tokenMatches(header: string | null, expected: string): boolean {
-  const match = header?.match(/^Bearer (.+)$/)
-  if (!match) return false
-  // Hashing gives equal-length buffers, so the comparison is constant-time whatever the input length.
-  return timingSafeEqual(digest(match[1]), digest(expected))
-}
-
-async function readAllVaults(): Promise<{ vaults: Vault[]; unreadable: number }> {
-  const store = getServerVaultStore()
-  const summaries = await store.list()
-  const vaults: Vault[] = []
-  let unreadable = 0
-
-  for (let i = 0; i < summaries.length; i += READ_CONCURRENCY) {
-    const batch = summaries.slice(i, i + READ_CONCURRENCY)
-    const results = await Promise.allSettled(batch.map((summary) => store.get(summary.id)))
-    for (const result of results) {
-      if (result.status === "fulfilled" && result.value) vaults.push(result.value)
-      else unreadable += 1
-    }
-  }
-  return { vaults, unreadable }
-}
-
-export async function GET(request: Request): Promise<Response> {
-  const adminToken = process.env.ADMIN_TOKEN
-  if (!adminToken) return json(503, { error: "Admin metrics are not configured." })
-  if (!tokenMatches(request.headers.get("authorization"), adminToken)) {
-    return json(401, { error: "Unauthorized." })
-  }
-
-  let loaded: { vaults: Vault[]; unreadable: number }
+  let loaded: Awaited<ReturnType<typeof loadVaultsForMetrics>>
   try {
-    loaded = await readAllVaults()
-  } catch {
-    const traceId = randomUUID()
-    console.error(`[admin-metrics] storage failed traceId=${traceId}`)
-    return json(503, { error: "Vault storage is not available.", traceId })
+    loaded = await loadVaultsForMetrics()
+  } catch (error) {
+    return storageFailure(error)
   }
 
   const metrics = computeLoopMetrics(loaded.vaults, Date.now())
-  const perUser = metrics.perUser.map(({ vaultId: _vaultId, ...user }) => user)
+  const perUser = withoutIdentity(metrics.perUser)
 
   if (new URL(request.url).searchParams.get("format") === "csv") {
     return new Response(toCsv(perUser), {
-      status: 200,
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": 'attachment; filename="return-loop.csv"',
@@ -75,7 +43,7 @@ export async function GET(request: Request): Promise<Response> {
     })
   }
 
-  return json(200, {
+  return privateJson({
     headline: headline(metrics),
     testedUsers: metrics.testedUsers,
     returners: metrics.returners,

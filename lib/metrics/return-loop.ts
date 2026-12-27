@@ -116,7 +116,12 @@ export function accurateShare(metrics: Pick<LoopMetrics, "feedbackCount" | "accu
   return metrics.feedbackCount === 0 ? null : metrics.accurateCount / metrics.feedbackCount
 }
 
-type CsvRow = Omit<UserLoopMetrics, "vaultId"> & { vaultId?: string }
+/** `label` is a number made for one answer, like "Person 3". Names and ids stay on the server. */
+export type PublicUserMetrics = Omit<UserLoopMetrics, "vaultId" | "name"> & { label: string }
+
+export function withoutIdentity(perUser: readonly UserLoopMetrics[]): PublicUserMetrics[] {
+  return perUser.map(({ vaultId: _vaultId, name: _name, ...user }, index) => ({ label: `Person ${index + 1}`, ...user }))
+}
 
 // Leading = + - @ would be run as a formula by spreadsheet apps.
 function csvCell(value: string | number | undefined): string {
@@ -126,11 +131,11 @@ function csvCell(value: string | number | undefined): string {
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
-export function toCsv(perUser: readonly CsvRow[]): string {
-  const header = ["name", "applications", "distinct_postings", "first_at", "second_at", "status", "feedback_accurate", "feedback_total"]
+export function toCsv(perUser: readonly PublicUserMetrics[]): string {
+  const header = ["person", "applications", "distinct_postings", "first_at", "second_at", "status", "feedback_accurate", "feedback_total"]
   const lines = perUser.map((user) =>
     [
-      csvCell(user.name),
+      csvCell(user.label),
       csvCell(user.applicationCount),
       csvCell(user.distinctCount),
       csvCell(user.firstAt),
