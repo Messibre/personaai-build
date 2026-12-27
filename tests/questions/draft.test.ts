@@ -267,4 +267,18 @@ describe("draftAnswers", () => {
   it("keeps the fixture README constant in sync with the evidence used above", () => {
     expect(README.replace(/\s+/g, " ")).toContain(GOOD_EVIDENCE)
   })
+
+  it("keeps unconfirmed facts and tools out of the prompt", async () => {
+    const { client, generate } = mockWith(answersJson([]))
+    const project = makeProject({
+      techs: ["Zztech"],
+      detailsConfirmed: false,
+      facts: [{ id: "f1", text: "Zzfact", kind: "built", source: "github", confirmed: false }],
+    })
+    await draftAnswers(client, project)
+    const prompt = JSON.stringify(generate.mock.calls)
+    expect(prompt).toContain("canvas-flow")
+    expect(prompt).not.toContain("Zztech")
+    expect(prompt).not.toContain("Zzfact")
+  })
 })

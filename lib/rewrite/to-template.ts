@@ -3,6 +3,7 @@ import type { AIProject, GitHubProfile, GitHubRepo, PortfolioConfig, SocialLinks
 import type { Draft, Sentence } from "@/lib/schemas/draft"
 import type { JobProfile, ProjectPick } from "@/lib/schemas/job"
 import type { Vault } from "@/lib/schemas/vault"
+import { usableVault } from "@/lib/vault/usable"
 
 export interface BuildTemplateDataInput {
   vault: Vault
@@ -49,7 +50,7 @@ function toProfile(vault: Vault): GitHubProfile {
     name: vault.person.name,
     bio: null,
     avatar_url: username
-      ? `https://github.com/${encodeURIComponent(username)}.png?size=460`
+      ? `https://avatars.githubusercontent.com/${encodeURIComponent(username)}?size=460`
       : "",
     followers: 0,
     following: 0,
@@ -88,7 +89,7 @@ function toAIProjects(vault: Vault, draft: Draft, picks: ProjectPick[]): AIProje
 
 /** Picked projects only, so Skills lists the technologies of the work actually shown. */
 function toRepos(vault: Vault, picks: ProjectPick[]): GitHubRepo[] {
-  const confirmedSkills = vault.skills.filter((skill) => skill.confirmed).map((skill) => skill.name)
+  const confirmedSkills = vault.skills.map((skill) => skill.name)
   const projects = picks
     .map((pick) => vault.projects.find((project) => project.id === pick.projectId))
     .filter((project): project is Vault["projects"][number] => Boolean(project))
@@ -114,20 +115,25 @@ function toRepos(vault: Vault, picks: ProjectPick[]): GitHubRepo[] {
     }))
 }
 
-export function buildTemplateData({ vault, draft, picks, config }: BuildTemplateDataInput): TemplateData {
+export function buildTemplateData({ vault: whole, draft, picks, config }: BuildTemplateDataInput): TemplateData {
+  const vault = usableVault(whole)
   const socialLinks = { ...toSocialLinks(vault.person.links), ...(vault.person.email ? { email: vault.person.email } : {}) }
   const about = joinSentences(draft.about)
   const tagline = draft.tagline.trim()
   const projects = toAIProjects(vault, draft, picks)
   const repos = toRepos(vault, picks)
-  const highlights = vault.experience.flatMap((item) => item.facts.filter((fact) => fact.confirmed).map((fact) => `${item.title} · ${item.company}: ${fact.text}`))
-  const available = new Set([...(about || tagline ? ["about"] : []), ...(projects.length ? ["projects"] : []), ...(repos.some((repo) => repo.language || repo.topics.length) ? ["skills"] : []), ...(highlights.length ? ["experience"] : []), ...(vault.education.length ? ["education"] : []), ...(vault.github || vault.person.links.some((link) => hostOf(link) === "github.com") || Object.values(socialLinks).some(Boolean) ? ["contact"] : [])])
+  // Tools of the work shown, then the confirmed skills. Without a chosen project the skills still stand on their own.
+  const skills = [...repos.flatMap((repo) => (repo.language ? [repo.language] : [])), ...repos.flatMap((repo) => repo.topics), ...(repos.length ? [] : vault.skills.map((skill) => skill.name))]
+  const highlights = vault.experience.flatMap((item) => item.facts.map((fact) => `${item.title} · ${item.company}: ${fact.text}`))
+  const available = new Set([...(about || tagline ? ["about"] : []), ...(projects.length ? ["projects"] : []), ...(skills.length ? ["skills"] : []), ...(vault.experience.length ? ["experience"] : []), ...(vault.education.length ? ["education"] : []), ...(vault.github || vault.person.links.some((link) => hostOf(link) === "github.com") || Object.values(socialLinks).some(Boolean) ? ["contact"] : [])])
   const sections = config.sections.filter((section) => available.has(section))
 
   return {
     education: vault.education,
+    experience: vault.experience.map(({ title, company, start, end, facts }) => ({ title, company, ...(start ? { start } : {}), ...(end ? { end } : {}), facts: facts.map((fact) => fact.text) })),
+    skills,
     profile: toProfile(vault),
-    repos: toRepos(vault, picks),
+    repos,
     resumeText: null,
     aiResume: highlights.length ? { highlights } : null,
     notionContent: null,
@@ -135,7 +141,7 @@ export function buildTemplateData({ vault, draft, picks, config }: BuildTemplate
     photoUrl: null,
     aiBio: about || tagline || null,
     socialLinks,
-    aiProjects: toAIProjects(vault, draft, picks),
+    aiProjects: projects,
     heroTagline: tagline || null,
     targetRole: null,
   }

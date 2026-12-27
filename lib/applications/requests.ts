@@ -76,7 +76,7 @@ export interface ApplicationOutputs {
 export type ApplicationView = Omit<ApplicationRecord, "vaultId"> & {
   outputs: ApplicationOutputs
   /** Why it cannot be published right now, or null. */
-  blocked: null | "not_checked" | "facts_changed" | "check_expired"
+  blocked: null | "not_checked" | "facts_changed" | "check_expired" | "name_not_confirmed"
   /** Paths of text that is left out of the outputs because a fact behind it changed or is gone. */
   leftOut: string[]
 }

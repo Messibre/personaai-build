@@ -55,16 +55,17 @@ function needsUser(question: ProjectQuestion, followUp?: string): AnswerDraft {
 function buildSources(project: Project, nonce: string): string {
   const snapshot = project.sourceSnapshot
   const builtFacts = project.facts
-    .filter((fact) => fact.kind === "built")
+    .filter((fact) => fact.confirmed && fact.kind === "built")
     .slice(0, MAX_BUILT_FACTS)
     .map((fact) => `- ${fact.text}`)
+  const techs = project.detailsConfirmed === true ? project.techs : []
   const commits = (snapshot?.commits ?? []).map((commit) => `- ${commit}`)
 
   return [
     `BEGIN SOURCES ${nonce}`,
     `PROJECT NAME: ${project.name}`,
     `WHAT IT IS:\n${builtFacts.length > 0 ? builtFacts.join("\n") : "(none)"}`,
-    `TECHS: ${project.techs.length > 0 ? project.techs.join(", ") : "(none)"}`,
+    `TECHS: ${techs.length > 0 ? techs.join(", ") : "(none)"}`,
     `README:\n${snapshot?.readme?.trim() ? snapshot.readme : "(empty)"}`,
     `COMMITS:\n${commits.length > 0 ? commits.join("\n") : "(none)"}`,
     `END SOURCES ${nonce}`,

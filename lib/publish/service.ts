@@ -45,6 +45,7 @@ const TAKEN_DOWN = refuse(403, "taken_down", "The page for this job was taken do
 const BLOCKED: Record<Exclude<BlockedReason, null>, string> = {
   not_checked: "Some sentences were not checked against your facts yet. Check the job again before you publish.",
   facts_changed: "Your facts changed after this text was checked. Check the job again before you publish.",
+  name_not_confirmed: "You have not confirmed your name yet. Confirm it in My work before you publish.",
   check_expired: "The last check is too old. Check the job again before you publish.",
 }
 

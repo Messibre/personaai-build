@@ -157,4 +157,49 @@ describe("mergeImport", () => {
     const kept = mergeImport(named, { personName: "Someone Else", githubUsername: "other" }, { now: "2031-01-01T00:00:00.000Z" })
     expect(kept).toBe(named)
   })
+
+  it("brings everything in unconfirmed, whatever the bundle says", () => {
+    const vault = mergeImport(
+      createEmptyVault(DEFAULT_VAULT_NAME),
+      {
+        personName: "Robin Vale",
+        projects: [project("kites", [fact("k1", "Built kites", "github", true)], { techs: ["Rust"], detailsConfirmed: true })],
+        experience: [{ id: "e1", company: "Fern", title: "Engineer", confirmed: true, facts: [fact("x1", "Built ferns", "resume", true)] }],
+        education: [{ id: "s1", institution: "Westmere", confirmed: true }],
+        skills: [{ name: "Rust", source: "resume", confirmed: true }],
+      },
+      { now: NOW },
+    )
+    expect(vault.person.nameConfirmed).toBe(false)
+    expect(vault.projects[0]).toMatchObject({ detailsConfirmed: false, facts: [{ confirmed: false }] })
+    expect(vault.experience[0]).toMatchObject({ confirmed: false, facts: [{ confirmed: false }] })
+    expect(vault.education[0].confirmed).toBe(false)
+    expect(vault.skills[0].confirmed).toBe(false)
+  })
+
+  it("never undoes or changes what the user confirmed", () => {
+    const base = createEmptyVault("Robin Vale")
+    base.projects = [project("kites", [fact("k1", "Built kites", "user", true)], { techs: ["Rust"], detailsConfirmed: true })]
+    base.experience = [{ id: "e1", company: "Fern", title: "Engineer", confirmed: true, facts: [] }]
+    base.education = [{ id: "s1", institution: "Westmere", degree: "BSc", confirmed: true }]
+    base.skills = [{ name: "Rust", source: "user", confirmed: true }]
+    const merged = mergeImport(
+      base,
+      {
+        personName: "Someone Else",
+        projects: [project("kites", [fact("k2", "built kites", "github"), fact("k3", "Flies at night", "github")], { techs: ["Go"], primaryLanguage: "Go" })],
+        experience: [{ id: "e2", company: "FERN", title: "engineer", start: "2001", facts: [] }],
+        education: [{ id: "s2", institution: "westmere", degree: "bsc" }],
+        skills: [{ name: "rust", source: "resume", confirmed: false }],
+      },
+      { now: NOW },
+    )
+    expect(merged.person.name).toBe("Robin Vale")
+    expect(merged.projects[0]).toMatchObject({ techs: ["Rust"], detailsConfirmed: true })
+    expect(merged.projects[0].primaryLanguage).toBeUndefined()
+    expect(merged.projects[0].facts.map(({ text, confirmed }) => [text, confirmed])).toEqual([["Built kites", true], ["Flies at night", false]])
+    expect(merged.experience).toEqual(base.experience)
+    expect(merged.education).toEqual(base.education)
+    expect(merged.skills).toEqual(base.skills)
+  })
 })

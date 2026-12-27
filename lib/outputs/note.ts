@@ -1,6 +1,7 @@
 import type { Draft } from "@/lib/schemas/draft"
 import type { JobProfile } from "@/lib/schemas/job"
 import type { Vault } from "@/lib/schemas/vault"
+import { usableVault } from "@/lib/vault/usable"
 
 export interface BuildNoteInput {
   vault: Vault
@@ -36,6 +37,6 @@ export function buildNote({ vault, draft, company }: BuildNoteInput): Note {
 
   const companyName = oneLine(company)
   const greeting = companyName ? `Hi ${companyName} team,` : "Hello,"
-  const text = [greeting, body, `Best,\n${oneLine(vault.person.name, 200)}`].join("\n\n")
+  const text = [greeting, body, `Best,\n${oneLine(usableVault(vault).person.name, 200)}`].join("\n\n")
   return { text, wordCount: countWords(text) }
 }

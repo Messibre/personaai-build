@@ -55,6 +55,16 @@ describe("stampDraft", () => {
   })
 })
 
+describe("an imported name", () => {
+  it("blocks publishing until the user confirmed it", () => {
+    const vault = sampleVault()
+    const imported = { ...vault, person: { ...vault.person, nameConfirmed: false } }
+    expect(blockedReason(sampleRecord(imported), imported, NOW)).toBe("name_not_confirmed")
+    const confirmed = { ...vault, person: { ...vault.person, nameConfirmed: true } }
+    expect(blockedReason(sampleRecord(confirmed), confirmed, NOW)).toBeNull()
+  })
+})
+
 describe("attacks on a stored draft", () => {
   const vault = sampleVault()
   const good = sampleRecord(vault)

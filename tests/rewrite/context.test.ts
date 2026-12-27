@@ -8,7 +8,7 @@ import {
   MOTION_TOKENS,
   TREE_GRID,
   leadFollowingClient,
-  loadAlexVault,
+  loadReviewedAlexVault as loadAlexVault,
   uxJob,
   uxPicks,
 } from "./helpers"
