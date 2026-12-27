@@ -86,7 +86,7 @@ describe("Host Matching Security (SSRF Defense)", () => {
       const res = await notionPost(req)
       expect(res.status).toBe(413)
       const data = await res.json()
-      expect(data.error).toBe("Payload too large")
+      expect(data.error).toBe("That is too much text to send at once.")
     })
 
     it("rejects when Content-Length header exceeds 1 MB in /api/notion", async () => {
@@ -118,7 +118,7 @@ describe("Host Matching Security (SSRF Defense)", () => {
       const res = await aiContentPost(req)
       expect(res.status).toBe(413)
       const data = await res.json()
-      expect(data.error).toBe("Payload too large")
+      expect(data.error).toBe("That is too much text to send at once.")
     })
   })
 

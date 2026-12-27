@@ -20,4 +20,4 @@ async function handle(request: Request): Promise<Response> {
   })
 }
 
-export const POST = withGuards(handle, { route: "applications/recheck", max: 10, windowMs: ONE_MINUTE_MS })
+export const POST = withGuards(handle, { route: "applications/recheck", max: 10, windowMs: ONE_MINUTE_MS, paid: true })

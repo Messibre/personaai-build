@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { llmProblem } from "@/lib/api/llm-problem"
 import { problem, withVault } from "@/lib/api/private-route"
 import { getLLMClient } from "@/lib/llm"
 import { DraftError, draftAnswers } from "@/lib/questions/draft"
@@ -16,16 +17,7 @@ function describe(error: DraftError): Response {
   if (error.detail.kind === "invalid_output") {
     return problem(502, "invalid_output", "The model returned a response we could not read. Please try again.")
   }
-  switch (error.detail.error.kind) {
-    case "rate_limited":
-      return problem(429, "llm_rate_limited", "The AI service is busy. Please try again shortly.")
-    case "timeout":
-      return problem(504, "llm_timeout", "Drafting took too long. Please try again.")
-    case "config":
-      return problem(503, "llm_config", "The AI service is not configured.")
-    default:
-      return problem(502, "llm_unavailable", "The AI service is unavailable right now.")
-  }
+  return llmProblem(error.detail.error)
 }
 
 async function handle(request: Request): Promise<Response> {
@@ -43,4 +35,4 @@ async function handle(request: Request): Promise<Response> {
   })
 }
 
-export const POST = withGuards(handle, { route: "questions/draft", max: 20, windowMs: ONE_MINUTE_MS })
+export const POST = withGuards(handle, { route: "questions/draft", max: 20, windowMs: ONE_MINUTE_MS, paid: true })

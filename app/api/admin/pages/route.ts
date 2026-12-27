@@ -1,5 +1,5 @@
 import { adminPagesRequestSchema, answer, publishDeps, readBody, refusal } from "@/lib/publish/http"
-import { requireAdmin } from "@/lib/publish/ports"
+import { requireAdmin } from "@/lib/security/admin"
 import { adminPages, takeDownPage } from "@/lib/publish/removal"
 import { isPaused, setPaused } from "@/lib/publish/store"
 import { ONE_MINUTE_MS, withRateLimit } from "@/lib/security/guard"

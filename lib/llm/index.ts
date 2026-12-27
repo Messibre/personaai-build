@@ -1,6 +1,7 @@
 import { z } from "zod"
 import type { LLMClient } from "./types"
 import { GeminiClient } from "./gemini"
+import { MeteredClient } from "./metered"
 import { MockClient } from "./mock"
 
 export * from "./types"
@@ -69,7 +70,12 @@ let cachedClient: LLMClient | null = null
 
 export function getLLMClient(): LLMClient {
   if (!cachedClient) {
-    cachedClient = createLLMClient()
+    const config = parseLLMEnv()
+    const isPaid = config.provider === "gemini" && config.geminiKeys.length > 0
+    // MeteredClient does the retries itself, so that each one is counted.
+    cachedClient = isPaid
+      ? new MeteredClient(new GeminiClient({ keys: config.geminiKeys, model: config.model, timeoutMs: config.timeoutMs, maxRetries: 0 }))
+      : createLLMClient()
   }
   return cachedClient
 }

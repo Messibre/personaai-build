@@ -1,6 +1,10 @@
 import { createHash, timingSafeEqual } from "node:crypto"
+import { privateJson } from "@/lib/session/session"
+import { BETA_CODE_HEADER } from "./beta-code"
+import { isProduction } from "./deployment"
+import { countWrongTry, wrongTriesResponse } from "./limits"
 
-export const BETA_CODE_HEADER = "x-beta-code"
+export { BETA_CODE_HEADER } from "./beta-code"
 
 /** Constant-time string comparison. Both sides are hashed first so the buffers always have equal length. */
 export function safeEqual(a: string, b: string): boolean {
@@ -10,13 +14,22 @@ export function safeEqual(a: string, b: string): boolean {
 }
 
 /**
- * Returns a 401 Response when BETA_ACCESS_CODE is set and the request does not carry it, otherwise null.
- * With the variable unset (or empty) the gate is open, which is the local-dev default.
- * A missing and a wrong code produce the same response, and neither says whether a code is configured.
+ * Null when the request may go on. Without BETA_ACCESS_CODE the gate is open on a local machine and closed in
+ * production, so a forgotten variable cannot open the site. OPEN_ACCESS=true opens it on purpose.
+ * A missing and a wrong code get the same answer.
  */
-export function checkBetaGate(request: Request, expected: string | undefined = process.env.BETA_ACCESS_CODE): Response | null {
-  if (!expected) return null
-  const provided = request.headers.get(BETA_CODE_HEADER) ?? ""
-  if (safeEqual(provided, expected)) return null
-  return Response.json({ error: "Access code required.", code: "unauthorized" }, { status: 401 })
+export async function checkBetaGate(request: Request): Promise<Response | null> {
+  const expected = process.env.BETA_ACCESS_CODE
+  if (!expected) {
+    if (!isProduction() || process.env.OPEN_ACCESS === "true") return null
+    return privateJson({ error: "This is not open yet. Please try again later.", code: "access_not_set" }, { status: 503 })
+  }
+  const provided = request.headers.get(BETA_CODE_HEADER)
+  if (provided) {
+    const locked = await wrongTriesResponse("code", request)
+    if (locked) return locked
+    if (safeEqual(provided, expected)) return null
+    await countWrongTry("code", request)
+  }
+  return privateJson({ error: "Enter the access code to continue.", code: "access_code" }, { status: 401 })
 }

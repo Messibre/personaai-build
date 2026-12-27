@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { accurateShare, computeLoopMetrics, headline, toCsv } from "@/lib/metrics/return-loop"
+import { accurateShare, computeLoopMetrics, headline, toCsv, withoutIdentity } from "@/lib/metrics/return-loop"
 import { DAY, HOUR, NOW, T0, app, vaultWith } from "./helpers"
 
 describe("computeLoopMetrics", () => {
@@ -104,17 +104,23 @@ describe("headline and accuracy", () => {
   })
 })
 
-describe("toCsv", () => {
-  it("quotes cells and neutralises formula injection in names", () => {
-    const { perUser } = computeLoopMetrics([vaultWith("vault-csv-0001", [app("a", T0)], '=HYPERLINK("x"),evil')], NOW)
-    const csv = toCsv(perUser)
-    const [header, row] = csv.split("\n")
-    expect(header).toBe("name,applications,distinct_postings,first_at,second_at,status,feedback_accurate,feedback_total")
+describe("what leaves the server", () => {
+  it("replaces the name and the vault id by a label", () => {
+    const { perUser } = computeLoopMetrics([vaultWith("vault-csv-0001", [app("a", T0)], "Sam Rivera")], NOW)
+    const shown = withoutIdentity(perUser)
+    expect(shown[0].label).toBe("Person 1")
+    expect(JSON.stringify(shown)).not.toMatch(/Sam|vault-csv/)
+  })
+
+  it("quotes CSV cells and neutralises formula injection", () => {
+    const [user] = withoutIdentity(computeLoopMetrics([vaultWith("vault-csv-0001", [app("a", T0)])], NOW).perUser)
+    const [header, row] = toCsv([{ ...user, label: '=HYPERLINK("x"),evil' }]).split("\n")
+    expect(header).toBe("person,applications,distinct_postings,first_at,second_at,status,feedback_accurate,feedback_total")
     expect(row.startsWith(`"'=HYPERLINK(""x""),evil"`)).toBe(true)
   })
 
   it("leaves second_at empty when there is none", () => {
-    const { perUser } = computeLoopMetrics([vaultWith("vault-csv-0002", [app("a", T0)], "Sam")], NOW)
-    expect(toCsv(perUser).split("\n")[1]).toBe(`Sam,1,1,${new Date(T0).toISOString()},,one,0,0`)
+    const { perUser } = computeLoopMetrics([vaultWith("vault-csv-0002", [app("a", T0)])], NOW)
+    expect(toCsv(withoutIdentity(perUser)).split("\n")[1]).toBe(`Person 1,1,1,${new Date(T0).toISOString()},,one,0,0`)
   })
 })

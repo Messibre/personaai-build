@@ -4,6 +4,7 @@ import { getApplication } from "@/lib/applications/store"
 import { sha256, StorageError, type KV } from "@/lib/kv"
 import type { ApplicationRecord } from "@/lib/schemas/application"
 import type { PageRecord, PageView } from "@/lib/schemas/page"
+import { dailyMax } from "@/lib/security/limits"
 import { loadVault, type StoredVault } from "@/lib/vault/repo"
 import { deploymentConfig, guardHtml, readBuildId } from "./html-guard"
 import type { ScannedHtml } from "./html-scan"
@@ -11,7 +12,7 @@ import { publicInfoOf, type PublicInfo } from "./public-info"
 import { changePage, createPage, isPaused, LOCK_SECONDS, lockPage, newProjectName, pageIdFor, pagesOfVault, readPage, toPageView } from "./store"
 import { createDeployment, deleteProject, ensureProject, getDeployment, getProject, PublishError, type OpenedPage, type VercelConfig } from "./vercel"
 
-export const DAILY_LIMITS = { vault: 5, client: 10, everyone: 80 } as const
+export const DAILY_LIMITS = { vault: 5, client: 10 } as const
 /** How long an address may keep showing something else before we say so. */
 export const VERIFY_LIMIT_MS = 60_000
 const OPEN_TRIES = 3
@@ -163,7 +164,7 @@ async function overDailyLimit(input: PublishInput, deps: PublishDeps): Promise<R
   const rules = [
     { name: "publish-vault", subject: input.vaultId, max: DAILY_LIMITS.vault, error: `You can publish ${DAILY_LIMITS.vault} times a day. Please try again tomorrow.` },
     { name: "publish-client", subject: input.client, max: DAILY_LIMITS.client, error: "The daily publishing limit for your connection was reached. Please try again tomorrow." },
-    { name: "publish-all", subject: "all", max: DAILY_LIMITS.everyone, error: "Too many pages were published today. Please try again tomorrow." },
+    { name: "publish-all", subject: "all", max: dailyMax("publish"), error: "Too many pages were published today. Please try again tomorrow." },
   ]
   try {
     for (const rule of rules) {

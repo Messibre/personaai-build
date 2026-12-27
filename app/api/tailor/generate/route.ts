@@ -21,4 +21,4 @@ async function handle(request: Request): Promise<Response> {
   })
 }
 
-export const POST = withGuards(handle, { route: "tailor/generate", max: 5, windowMs: ONE_MINUTE_MS })
+export const POST = withGuards(handle, { route: "tailor/generate", max: 5, windowMs: ONE_MINUTE_MS, paid: true })

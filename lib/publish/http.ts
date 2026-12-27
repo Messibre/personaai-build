@@ -3,9 +3,11 @@ import { blockedReason } from "@/lib/applications/check-stamp"
 import { renderPortfolio } from "@/lib/applications/render"
 import { readJsonBody } from "@/lib/api/read-json"
 import { getKV, StorageError } from "@/lib/kv"
+import { publicOrigin, siteUrl } from "@/lib/seo/site"
 import { checkBetaGate } from "@/lib/security/beta-gate"
+import { publishingAllowed } from "@/lib/security/deployment"
 import { privateJson, requireSession } from "@/lib/session/session"
-import { publishingAllowed, withinDailyCap } from "./ports"
+import { withinDailyCap } from "./daily-cap"
 import type { PublishDeps, Refusal } from "./service"
 import { configFromEnv, openPublishedPage } from "./vercel"
 
@@ -23,9 +25,7 @@ export const adminPagesRequestSchema = z.discriminatedUnion("action", [
 
 /** Where the report form lives. Set by the environment, so a forged Host header cannot change it in production. */
 function siteOrigin(request: Request | undefined): string {
-  const fixed = process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`)
-  if (fixed && URL.canParse(fixed)) return new URL(fixed).origin
-  return request ? new URL(request.url).origin : "http://localhost:3000"
+  return publicOrigin() ?? (request ? new URL(request.url).origin : siteUrl())
 }
 
 export function publishDeps(request?: Request): PublishDeps {
@@ -62,7 +62,7 @@ export function withVault(request: Request, work: (vaultId: string) => Promise<R
   return answer(async () => {
     const opened = await requireSession(request)
     if (!opened.ok) return opened.response
-    return checkBetaGate(request) ?? work(opened.session.vaultId)
+    return (await checkBetaGate(request)) ?? work(opened.session.vaultId)
   })
 }
 

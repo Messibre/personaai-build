@@ -8,10 +8,15 @@ function httpsOrigin(value: string | undefined): string | null {
   return url.protocol === "https:" ? url.origin : null
 }
 
+/** The address the environment names, or null on a machine without one. */
+export function publicOrigin(env: Env = process.env): string | null {
+  const vercelHost = env.VERCEL_PROJECT_PRODUCTION_URL
+  return httpsOrigin(env.NEXT_PUBLIC_SITE_URL) ?? httpsOrigin(vercelHost && `https://${vercelHost}`)
+}
+
 /** The public address of this site, with no slash at the end. */
 export function siteUrl(env: Env = process.env): string {
-  const vercelHost = env.VERCEL_PROJECT_PRODUCTION_URL
-  return httpsOrigin(env.NEXT_PUBLIC_SITE_URL) ?? httpsOrigin(vercelHost && `https://${vercelHost}`) ?? LOCAL
+  return publicOrigin(env) ?? LOCAL
 }
 
 export function absoluteUrl(path: string, env: Env = process.env): string {

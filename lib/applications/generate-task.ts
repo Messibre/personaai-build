@@ -6,11 +6,11 @@ import { generateStage, checkPosting, validatePicks, type TailorError } from "@/
 import { outputVault } from "@/lib/tailor/output-vault"
 import type { TailorDeps } from "@/lib/tailor/ports"
 import { reconcileSelection } from "@/lib/tailor/preferences"
-import { hashJobText } from "@/lib/vault/applications"
-import type { StoredVault } from "@/lib/vault/repo"
+import { loadVault, type StoredVault } from "@/lib/vault/repo"
 import { stampDraft } from "./check-stamp"
 import type { GenerateRequest, TaskEvent } from "./requests"
-import { getApplication, saveApplication } from "./store"
+import { postingHash } from "./posting-hash"
+import { deleteApplication, getApplication, saveApplication } from "./store"
 
 /*
  * One request id is one paid task. The id is also the id of the saved job, so even after the task
@@ -106,7 +106,7 @@ async function buildRecord({ request, stored, deps }: GenerateContext, onCheckin
     updatedAt: now.toISOString(),
     ...(request.company ? { company: request.company } : {}),
     postingText: request.postingText,
-    postingHash: await hashJobText(request.postingText),
+    postingHash: postingHash(request.postingText),
     job: request.job,
     gaps: deps.detectGaps(request.job, chosen),
     picks: result.data.picks,
@@ -182,6 +182,11 @@ async function claimAndRun(context: Required<GenerateContext>, emit: (event: Tas
     await enter("saving")
     if (!(await kv.setIfAbsent(decision, "saving", { ttlSeconds: DECISION_SECONDS }))) throw new TaskStopped(CANCELLED)
     await saveApplication(record, null, kv)
+    // The vault may have been deleted while this ran. Then nothing of it may stay behind.
+    if (!(await loadVault(vaultId, kv))) {
+      await deleteApplication(vaultId, record.id, kv)
+      throw new TaskStopped(errorEvent("locked", "This work was deleted, so nothing was saved.", false))
+    }
     await kv.set(taskKey, JSON.stringify({ state: "done", applicationId: record.id } satisfies Task), { ttlSeconds: DONE_SECONDS })
     emit({ type: "done", applicationId: record.id })
   } catch (error) {

@@ -1,4 +1,4 @@
-import type { FetchLike } from "@/lib/vault/upstash-store"
+import type { FetchLike } from "@/lib/kv/upstash"
 
 export const FAKE_URL = "https://fake-db-1234.upstash.io"
 export const FAKE_TOKEN = "test-token-not-a-secret"

@@ -5,7 +5,10 @@
  * run can never reach GitHub, Gemini, Vercel or Upstash. Tests steer it by writing FAKES_DIR/control.json
  * and read what was "deployed" from FAKES_DIR/vercel.json.
  */
+import dns from "node:dns/promises"
 import fs from "node:fs"
+import http from "node:http"
+import https from "node:https"
 import path from "node:path"
 
 const DIR = process.env.FAKES_DIR
@@ -126,17 +129,47 @@ function publishedPage(url) {
   return reply(found.files["index.html"], 200, { ...headers, "content-type": "text/html; charset=utf-8" })
 }
 
-const realFetch = globalThis.fetch
-globalThis.fetch = async function fakeFetch(input, init = {}) {
-  const url = new URL(typeof input === "string" || input instanceof URL ? input : input.url)
-  if (url.hostname === "localhost" || url.hostname === "127.0.0.1") return realFetch(input, init)
-  if (init.signal?.aborted) throw init.signal.reason
+/** Only these hosts exist. Everything else is refused, whichever way the app tries to reach it. */
+function outside(url, init) {
   log(`${(init.method ?? "GET").toUpperCase()} ${url.hostname}${url.pathname}`)
   if (url.hostname === "api.github.com") return github(url)
   if (url.hostname === "api.vercel.com") return vercel(url, init)
   if (url.hostname.endsWith(".vercel.app")) return publishedPage(url)
   log(`BLOCKED ${url.hostname}`)
-  throw new TypeError("fetch failed: outside hosts are blocked in browser tests")
+  return null
+}
+
+const realFetch = globalThis.fetch
+globalThis.fetch = async function fakeFetch(input, init = {}) {
+  const url = new URL(typeof input === "string" || input instanceof URL ? input : input.url)
+  if (url.hostname === "localhost" || url.hostname === "127.0.0.1") return realFetch(input, init)
+  if (init.signal?.aborted) throw init.signal.reason
+  const answer = outside(url, init)
+  if (!answer) throw new TypeError("fetch failed: outside hosts are blocked in browser tests")
+  return answer
+}
+
+/*
+ * safeFetch looks a name up itself and then connects to that address with node:https. The lookup gets a
+ * public-looking address, and the connection goes to a small server in this process instead.
+ */
+dns.lookup = async () => [{ address: "93.184.216.34", family: 4 }]
+const local = http.createServer(async (request, response) => {
+  const answer = outside(new URL(request.url, `https://${request.headers.host}`), { method: request.method })
+  if (!answer) return void response.destroy()
+  response.writeHead(answer.status, Object.fromEntries(answer.headers))
+  response.end(Buffer.from(await answer.arrayBuffer()))
+})
+local.listen(0, "127.0.0.1").unref()
+const realRequest = http.request
+const redirected = (url, options, callback) =>
+  realRequest({ method: options.method, signal: options.signal, agent: false, host: "127.0.0.1", port: local.address().port, path: url.pathname + url.search, headers: { ...options.headers, host: url.host } }, callback)
+for (const module of [http, https]) {
+  const original = module.request
+  module.request = (url, options, callback) => {
+    if (url instanceof URL && !["localhost", "127.0.0.1"].includes(url.hostname)) return redirected(url, options ?? {}, callback)
+    return original(url, options, callback)
+  }
 }
 
 /*

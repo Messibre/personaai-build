@@ -28,6 +28,9 @@ export type LLMError =
   | { kind: "rate_limited"; retryable: true }
   | { kind: "provider_down"; retryable: true }
   | { kind: "bad_request"; message: string }
+  /** The site's cap for model calls today is reached, or the calls cannot be counted. No call was made. */
+  | { kind: "daily_limit" }
+  | { kind: "limits_down" }
 
 export interface LLMClient {
   generate(req: LLMGenerateRequest): Promise<LLMResult>

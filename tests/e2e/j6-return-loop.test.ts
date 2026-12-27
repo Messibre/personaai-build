@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { listApplications, toMetricApplication } from "@/lib/applications/store"
 import { computeLoopMetrics } from "@/lib/metrics/return-loop"
-import { getServerVaultStore } from "@/lib/vault/index"
 import { loadAlexVault } from "../vault/helpers"
 import { type Analysis, type Browser, JOBS, confirmDetails, finishedId, generateBody, isolatedEnv, json, openBrowser, scriptedLLM } from "../helpers/e2e"
 
@@ -64,14 +63,11 @@ describe("J6: the return loop is counted from distinct postings over time", () =
     expect(metrics.returners).toBe(1)
     expect(metrics.sameSittingSecond).toBe(1)
 
-    // lead: delete this line and its import after merging hardening/access. The metrics route then reads saved jobs itself.
-    for (const vault of vaults) await getServerVaultStore().save(vault)
-
     expect((await adminMetrics(new Request("http://localhost/api/admin/metrics"))).status).toBe(401)
     const response = await adminMetrics(new Request("http://localhost/api/admin/metrics", { headers: { authorization: "Bearer admin-e2e-token" } }))
     expect(response.status).toBe(200)
     const raw = await response.text()
-    for (const vault of vaults) expect(raw).not.toContain(vault.id)
+    for (const vault of vaults) expect(raw).not.toMatch(new RegExp(`${vault.id}|${vault.person.name}`))
     const served = JSON.parse(raw) as { returners: number; sameSittingSecond: number }
     expect(served.returners).toBe(1)
     expect(served.sameSittingSecond).toBe(1)

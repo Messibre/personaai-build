@@ -38,7 +38,7 @@ const admin = { authorization: "Bearer owner-token" }
 beforeEach(async () => {
   caller += 1
   dir = await fs.mkdtemp(path.join(os.tmpdir(), "pages-route-"))
-  for (const name of ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "KV_REST_API_URL", "KV_REST_API_TOKEN", "VERCEL", "BETA_ACCESS_CODE", "PUBLISHING_ENABLED", "SITE_URL", "VERCEL_PROJECT_PRODUCTION_URL"]) vi.stubEnv(name, "")
+  for (const name of ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "KV_REST_API_URL", "KV_REST_API_TOKEN", "VERCEL", "BETA_ACCESS_CODE", "PUBLISHING_ENABLED", "NEXT_PUBLIC_SITE_URL", "VERCEL_PROJECT_PRODUCTION_URL"]) vi.stubEnv(name, "")
   vi.stubEnv("VAULT_DATA_DIR", dir)
   vi.stubEnv("VERCEL_TOKEN", "vercel-token")
   vi.stubEnv("ADMIN_TOKEN", "owner-token")
@@ -167,7 +167,7 @@ describe("the owner's routes", () => {
       expect((await adminChange(ask("POST", "/api/admin/pages", { action: "pause" }, headers))).status).toBe(401)
       expect((await adminReports(ask("GET", "/api/admin/reports", undefined, headers))).status).toBe(401)
     }
-    for (let count = 0; count < 4; count += 1) await adminList(ask("GET", "/api/admin/pages"))
+    for (let count = 0; count < 7; count += 1) await adminList(ask("GET", "/api/admin/pages", undefined, { authorization: `Bearer guess-${count}` }))
     expect((await adminList(ask("GET", "/api/admin/pages", undefined, admin))).status).toBe(429)
     vi.stubEnv("ADMIN_TOKEN", "")
     expect((await adminList(ask("GET", "/api/admin/pages", undefined, admin))).status).toBe(503)

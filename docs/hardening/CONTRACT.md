@@ -30,7 +30,7 @@ Shared codes: `locked` 401, `access_code` 401, `cross_site` 403, `other_vault` 4
 ## Routes
 
 "Paid" routes spend Gemini calls or publish. They stop when the shared limiter cannot be reached.
-"Code" means the beta access code (header `x-beta-code`), needed when `BETA_ACCESS_CODE` is set.
+"Code" means the beta access code (header `x-access-code`), needed when `BETA_ACCESS_CODE` is set.
 
 ### Access and storage
 

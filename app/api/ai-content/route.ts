@@ -1,4 +1,5 @@
-import { ONE_MINUTE_MS, withGuards } from "@/lib/security/guard"
+import { legacyEnabled } from "@/lib/security/deployment"
+import { ONE_MINUTE_MS, whenEnabled, withGuards } from "@/lib/security/guard"
 import type {
   EnrichedGitHubRepo,
   GitHubProfile,
@@ -40,7 +41,7 @@ function isGeminiRetryWorthwhile(attempts: GeminiAttemptDebug[]): boolean {
   if (attempts.length === 0) return true;
   return !attempts.some(
     (attempt) =>
-      attempt.status === 429 || /timeout|aborted/i.test(attempt.error || ""),
+      attempt.status === 429 || /timeout|daily_limit|limits_down/.test(attempt.error || ""),
   );
 }
 
@@ -144,7 +145,7 @@ async function callGemini(
         durationMs,
         ok: false,
         textLength: 0,
-        error: "message" in result.error ? result.error.message : result.error.kind,
+        error: result.error.kind,
       },
     ],
     isConfigured: !isConfigError,
@@ -192,7 +193,7 @@ function extractJsonObject(text: string): string | null {
   return null;
 }
 
-export const POST = withGuards(handlePost, { route: "ai-content", max: 5, windowMs: ONE_MINUTE_MS })
+export const POST = whenEnabled(legacyEnabled, withGuards(handlePost, { route: "ai-content", max: 5, windowMs: ONE_MINUTE_MS }))
 
 async function handlePost(request: Request): Promise<Response> {
   try {
@@ -418,7 +419,7 @@ Return JSON in exactly this format:
         const geminiQuotaOrTimeout = geminiResult.attempts.some(
           (attempt) =>
             attempt.status === 429 ||
-            /timeout|aborted/i.test(attempt.error || ""),
+            /timeout/.test(attempt.error || ""),
         );
         return Response.json({
           ...baseFallback,
@@ -537,7 +538,7 @@ Return JSON in exactly this format:
         const geminiQuotaOrTimeout = geminiResult.attempts.some(
           (attempt) =>
             attempt.status === 429 ||
-            /timeout|aborted/i.test(attempt.error || ""),
+            /timeout/.test(attempt.error || ""),
         );
         const synth = resumeText ? synthesizeResumeSummary(resumeText) : null;
         return Response.json({
@@ -571,7 +572,7 @@ Return JSON in exactly this format:
     }
   } catch (err) {
     const traceId = crypto.randomUUID();
-    console.error(`[ai-content] error [${traceId}]:`, err);
+    console.error(`[ai-content] error [${traceId}]:`, err instanceof Error ? err.name : "unknown");
     return Response.json(
       { error: "Something went wrong", traceId },
       { status: 500 }

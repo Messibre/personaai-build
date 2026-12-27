@@ -48,13 +48,20 @@ async function run(llm: LLMClient, changes: { request?: GenerateRequest; deps?: 
   return events
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   kv = new MemoryKV()
+  await kv.set(keys.vault(vaultId), JSON.stringify(stored))
   request = generateBody(stored.vault, { job: uxJob, picks: uxPicks }, POSTING, { company: "Northwind" })
   vi.spyOn(console, "error").mockImplementation(() => undefined)
 })
 afterEach(() => {
   vi.restoreAllMocks()
+})
+
+it("leaves nothing behind when the vault is deleted while the task runs", async () => {
+  const model = paidModel(async () => void (await kv.del(keys.vault(vaultId))))
+  expect((await run(model.client)).at(-1)).toMatchObject({ type: "error", code: "locked", retry: false })
+  expect(await listApplications(vaultId, kv)).toEqual([])
 })
 
 describe("a finished task", () => {

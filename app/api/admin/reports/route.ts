@@ -1,5 +1,5 @@
 import { answer, publishDeps } from "@/lib/publish/http"
-import { requireAdmin } from "@/lib/publish/ports"
+import { requireAdmin } from "@/lib/security/admin"
 import { listReports } from "@/lib/publish/reports"
 import { ONE_MINUTE_MS, withRateLimit } from "@/lib/security/guard"
 import { privateJson } from "@/lib/session/session"

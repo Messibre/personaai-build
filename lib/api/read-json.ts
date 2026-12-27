@@ -38,11 +38,11 @@ function refuse(status: number, error: string, code: string): JsonBodyResult {
 /** Reads a JSON body with a size cap. On a problem it returns the answer to send: 413 or 400. */
 export async function readJsonBody(request: Request, maxBytes: number = DEFAULT_MAX_BODY_BYTES): Promise<JsonBodyResult> {
   const body = await readLimitedBody(request, maxBytes)
-  if (!body) return refuse(413, "Payload too large", "too_large")
+  if (!body) return refuse(413, "That is too much text to send at once.", "too_large")
   try {
     return { ok: true, data: JSON.parse(new TextDecoder().decode(body)) }
   } catch {
-    return refuse(400, "Invalid JSON", "invalid_body")
+    return refuse(400, "This request could not be read. Reload the page and try again.", "invalid_body")
   }
 }
 
