@@ -207,7 +207,7 @@ function Pages({ answer, token, onChange }: PagesProps) {
           aria-disabled={busy}
           onClick={() => void act({ action: publishing.paused ? "resume" : "pause" }, publishing.paused ? "Publishing is on again." : "Publishing is paused.")}
         >
-          {publishing.paused ? "Allow publishing again" : "Pause publishing"}
+          {publishing.paused ? "Turn publishing on again" : "Pause publishing"}
         </Button>
       </div>
       {problem && (
