@@ -30,7 +30,7 @@ Shared codes: `locked` 401, `access_code` 401, `cross_site` 403, `other_vault` 4
 ## Routes
 
 "Paid" routes spend Gemini calls or publish. They stop when the shared limiter cannot be reached.
-"Code" means the beta access code (header `x-access-code`), needed when `BETA_ACCESS_CODE` is set.
+"Code" means the beta access code (header `x-beta-code`), needed when `BETA_ACCESS_CODE` is set.
 
 ### Access and storage
 
@@ -84,6 +84,8 @@ ApplicationView = Omit<ApplicationRecord, "vaultId"> & {
   outputs: { portfolioHtml, resumeHtml, resumeText, noteText, noteWordCount }
   /** Why it cannot be published right now, or null. */
   blocked: null | "not_checked" | "facts_changed" | "check_expired"
+  /** Text left out of the outputs because a fact behind it changed or is gone. */
+  leftOut: string[]
 }
 ```
 
@@ -101,6 +103,13 @@ The same `requestId` never pays twice: a repeat gets the saved result, or joins 
 | `POST /api/report` (no session) | `{ page, reason, details? }` | `{ ok: true }` |
 
 `publicInfo` is `{ name, contacts: string[], photo: string | null, projects: string[], experience: string[], education: string[], skills: string[], address: string | null, indexable }`.
+
+A 409 on an application also carries the current `application`. A job with nothing usable answers `vault_empty` with `unconfirmed` counts.
+More codes from the pages routes: `not_found`, `invalid_body`, `publish_failed`, `in_progress`, `page_removed`, `taken_down`, `unsafe_page`, `too_large`. Some of them carry the current `page`. `GET /api/pages` can carry a `warning`. Preview takes an optional `indexable`.
+
+### In the browser
+
+Private pages live in `app/(app)` and share one `VaultProvider`. `lib/client/vault-session.ts` saves in order and merges with other tabs. `lib/client/request.ts` turns every failed request into a `RequestFailure` whose `message` can be shown as it is.
 
 ### Quick fit check, admin, old generator
 
@@ -135,6 +144,6 @@ The same `requestId` never pays twice: a repeat gets the saved result, or joins 
 | access | `lib/security/**`, `lib/session/**`, `lib/vault/**` except `ops` and `usable`, `lib/kv/**`, `lib/llm/{index,metered}.ts`, `lib/job-match/**`, `lib/metrics/**`, `app/api/{session,vault,admin/metrics,job-match,generate,ai-content,ai-template,notion,deploy}/**`, `app/legacy/layout.tsx`, `proxy.ts`, `next.config.mjs`, `.env.example`, `.github/**`, `tests/{security,session,vault,kv,job-match,metrics,scripts}/**` |
 | publishing | `lib/publish/**`, `app/api/{pages,report}/**`, `app/api/admin/{pages,reports}/**`, `app/api/tailor/publish/**` (remove), `tests/publish/**` |
 | templates | `lib/templates/**`, `tests/templates/**`, `docs/template-audit.md` |
-| product UI | `components/{vault,jobs,pages,settings,start,outputs,security,admin}/**`, `app/{start,open,vault,jobs,pages,settings,tailor,admin}/**`, `lib/client/**`, `lib/**/client.ts` |
+| product UI | `components/{vault,jobs,pages,settings,start,outputs,security,admin}/**`, `app/(app)/{start,open,vault,jobs,pages,settings}/**`, `app/admin/**`, `lib/client/**`, `lib/**/client.ts` |
 | landing and SEO | `app/page.tsx`, `app/{privacy,help,report,job-match}/**`, `app/{sitemap,robots,llms,manifest}*`, `components/{landing,public}/**`, `lib/seo/**` |
 | lead | `lib/schemas/**`, `app/layout.tsx`, `app/globals.css`, `components/{site,ui}/**`, `tests/browser/**`, `docs/**`, `package.json`, merges |
