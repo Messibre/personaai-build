@@ -128,28 +128,66 @@ interface TaglinePlan {
   item?: EntailmentItem
 }
 
+/** "working with React and Rust", "React" or "React, Rust": nothing but confirmed skills. */
+function listsSkills(text: string, skills: readonly string[]): boolean {
+  const known = new Set(skills.map(exactKey))
+  const list = exactKey(text).replace(/^(?:(?:working|building) )?(?:with|in) /, "")
+  return known.has(list) || list.split(/, (?:and )?| and | & /).every((name) => known.has(name.trim()))
+}
+
 /**
- * The tagline has no citations, so it is held to everything the user confirmed.
- * Once it names an employer, the wanted job title is off limits: "Staff engineer at Acme" would be a false job.
+ * The tagline has no citations, so each part between commas has to be one of these and nothing else:
+ * the person's name, a confirmed job, the wanted job as a bare label, confirmed skills, or one fact retold.
+ * The wanted title comes from the browser. Next to a real employer it would read as a job the person had.
  */
+function taglineProblem(text: string, vault: Vault, confirmed: readonly OwnedFact[], options: CheckOptions): Problem | null {
+  const jobs = vault.experience.filter((item) => item.confirmed === true)
+  const lower = plainText(text).toLowerCase()
+  const namesEmployer = jobs.some((item) => lower.includes(plainText(item.company).toLowerCase()))
+  const label = !namesEmployer && options.jobTitle ? exactKey(plainJobTitle(options.jobTitle)) : ""
+  const skills = vault.skills.filter((skill) => skill.confirmed).map((skill) => skill.name)
+  const held = new Set(jobs.flatMap((item) => [item.title, `${item.title} at ${item.company}`, `${item.title}, ${item.company}`].map(exactKey)))
+  const person = exactKey(confirmedPerson(vault) ?? "")
+
+  const isPart = (part: string): boolean => {
+    const key = exactKey(part)
+    if ((person && key === person) || held.has(key) || (label && key === label) || listsSkills(part, skills)) return true
+    const title = [...held, label].find((item) => item && key.startsWith(`${item} `))
+    if (title && /^(?:working|building) (?:with|in) /.test(key.slice(title.length + 1)) && listsSkills(key.slice(title.length + 1), skills)) return true
+    return confirmed.some((entry) => findProblem(part, [supportFact(entry)], namesFor([entry], vault)) === null)
+  }
+  if (isPart(text)) return null
+  // Read from the left, with the longest part first, so that a fact with a comma in it stays whole.
+  const pieces = plainText(text).split(/\s*[,|·;]\s+|\s+[-|·]\s+|\.\s+/).filter(Boolean)
+  const covers = (from: number): boolean => {
+    if (from === pieces.length) return true
+    for (let to = pieces.length; to > from; to -= 1) if (isPart(pieces.slice(from, to).join(", ")) && covers(to)) return true
+    return false
+  }
+  if (pieces.length > 1 && pieces.length <= 12 && covers(0)) return null
+  // Name the word that has no support, when there is one.
+  const names: AllowedNames = { person: confirmedPerson(vault), projects: vault.projects.map((project) => project.name) }
+  return findProblem(text, [...confirmed.map(supportFact), ...skills.map((name) => ({ text: name }))], names) ?? { reason: "changed_meaning" }
+}
+
 function planTagline(text: string, vault: Vault, facts: FactIndex, options: CheckOptions): TaglinePlan {
   const confirmed = [...facts.values()].filter(isUsable)
   if (confirmed.some((entry) => isExactText(text, [entry.fact.text]))) return { outcome: { state: "exact" } }
-
-  const lower = plainText(text).toLowerCase()
-  const job = vault.experience.find((item) => item.confirmed === true && lower.includes(plainText(item.company).toLowerCase()))
-  const names: AllowedNames = {
-    person: confirmedPerson(vault),
-    projects: vault.projects.filter((project) => project.facts.some((fact) => fact.confirmed)).map((project) => project.name),
-    ...(job ? { role: { title: job.title, company: job.company } } : options.jobTitle ? { jobTitle: plainJobTitle(options.jobTitle) } : {}),
-  }
-  const skills = vault.skills.filter((skill) => skill.confirmed).map((skill) => skill.name)
-  const issue = findProblem(text, [...confirmed.map(supportFact), ...skills.map((name) => ({ text: name }))], names)
+  const issue = taglineProblem(text, vault, confirmed, options)
   if (issue) return { outcome: issue }
+  const person = confirmedPerson(vault)
+  const label = options.jobTitle ? plainJobTitle(options.jobTitle) : ""
+  const skills = vault.skills.filter((skill) => skill.confirmed).map((skill) => skill.name)
   return {
     item: {
       text,
-      facts: [...nameLines(names), ...confirmed.map((entry) => entry.fact.text), ...(skills.length ? [`Skills: ${skills.join(", ")}`] : [])],
+      facts: [
+        ...(person ? [`The person is ${person}`] : []),
+        ...(label ? [`Wanted job: ${label}`] : []),
+        // Each fact says whose it is, so one job's result cannot be given to another.
+        ...confirmed.map((entry) => `${entry.fact.text} (${entry.owner.kind === "project" ? `project ${entry.owner.item.name}` : `${entry.owner.item.title} at ${entry.owner.item.company}`})`),
+        ...(skills.length ? [`Skills: ${skills.join(", ")}`] : []),
+      ],
     },
   }
 }

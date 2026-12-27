@@ -99,7 +99,9 @@ export function textStandings(record: ApplicationRecord, vault: Vault): Array<Dr
     const keys = item.section === "tagline" ? Object.keys(stamped) : backingKeys(item, backing)
     const changed = keys.filter((key) => !stamped[key] || stamped[key] !== backing.hashes.get(key))
     const uncited = item.section !== "tagline" && item.factIds.length === 0
-    const standing = uncited || changed.some((key) => !key.startsWith("@")) ? "unbacked" : changed.length > 0 ? "renamed" : "current"
+    // A tagline may rest on a skill. When the skill it names is gone, nothing says the text is still true.
+    const lostSkill = item.section === "tagline" && changed.some((key) => key.startsWith("@skill:") && item.text.toLowerCase().includes(key.slice("@skill:".length)))
+    const standing = uncited || lostSkill || changed.some((key) => !key.startsWith("@")) ? "unbacked" : changed.length > 0 ? "renamed" : "current"
     return { ...item, standing }
   })
 }

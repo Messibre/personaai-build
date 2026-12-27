@@ -75,12 +75,12 @@ export function mergeImport(vault: Vault, imported: ImportBundle, options: Merge
 
     const current = projects[index]
     const newFacts = adoptFacts(current.facts, incoming.facts, usedIds)
-    const hasDetails = current.techs.length > 0 || current.primaryLanguage !== undefined || current.stats !== undefined
+    const hasDetails = current.techs.length > 0 || current.url !== undefined || current.primaryLanguage !== undefined || current.stats !== undefined
     // Details are confirmed as one set. New ones would either pass as confirmed or undo what the user confirmed, so they stay out.
     const detailsLocked = current.detailsConfirmed === true && hasDetails
     const techs = detailsLocked ? current.techs : unionStrings(current.techs, incoming.techs)
     const fills: Partial<Project> = {}
-    if (current.url === undefined && incoming.url !== undefined) fills.url = incoming.url
+    if (!detailsLocked && current.url === undefined && incoming.url !== undefined) fills.url = incoming.url
     if (!detailsLocked && current.primaryLanguage === undefined && incoming.primaryLanguage !== undefined) {
       fills.primaryLanguage = incoming.primaryLanguage
     }
@@ -89,7 +89,7 @@ export function mergeImport(vault: Vault, imported: ImportBundle, options: Merge
       fills.sourceSnapshot = structuredClone(incoming.sourceSnapshot)
     }
 
-    const newDetails = techs !== current.techs || fills.primaryLanguage !== undefined || fills.stats !== undefined
+    const newDetails = techs !== current.techs || fills.url !== undefined || fills.primaryLanguage !== undefined || fills.stats !== undefined
     if (newDetails) fills.detailsConfirmed = false
 
     if (newFacts.length > 0 || techs !== current.techs || Object.keys(fills).length > 0) {

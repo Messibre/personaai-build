@@ -59,7 +59,8 @@ describe("J5: editing a generated sentence is re-checked against the vault", () 
     // Text that no check could confirm is kept for the user, but it can never be published.
     expect(first.application.blocked).toBe(first.result.status === "supported" ? null : "not_checked")
 
-    const withNumber = `${REWORDED} for 50,000 users`
+    // Two facts may stand next to each other. "An engine for 50,000 users" would be a new claim that neither makes.
+    const withNumber = `${REWORDED}. The canvas served 50,000 users`
     const second = await edited(withNumber, ["fact_cf-built"])
     expect(second.result).toMatchObject({ status: "unsupported", reason: "number_mismatch" })
     expect(second.result.detail).toBeTruthy()

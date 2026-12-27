@@ -42,11 +42,12 @@ const confirmedOnly = (facts: Fact[]): Fact[] => facts.filter((fact) => fact.con
 function usableProject(project: Project): Project[] {
   const facts = confirmedOnly(project.facts)
   if (facts.length === 0) return []
-  const base: Project = { id: project.id, name: project.name, ...(project.url ? { url: project.url } : {}), techs: [], facts }
+  const base: Project = { id: project.id, name: project.name, techs: [], facts }
   if (project.detailsConfirmed !== true) return [base]
   return [
     {
       ...base,
+      ...(project.url ? { url: project.url } : {}),
       techs: [...project.techs],
       detailsConfirmed: true,
       ...(project.primaryLanguage ? { primaryLanguage: project.primaryLanguage } : {}),
@@ -141,6 +142,7 @@ function detailsText(details: ProjectDetails): string {
     details.primaryLanguage ? `Main language: ${details.primaryLanguage}` : "",
     details.techs.length > 0 ? `Tools: ${details.techs.join(", ")}` : "",
     details.stats ? `${details.stats.stars} stars, ${details.stats.forks} forks` : "",
+    details.url ? `Link: ${details.url}` : "",
   ]
     .filter(Boolean)
     .join(". ")
@@ -196,6 +198,7 @@ export function reviewItems(vault: Vault): ReviewItem[] {
   for (const project of vault.projects) {
     const details: ProjectDetails = {
       techs: project.techs,
+      ...(project.url ? { url: project.url } : {}),
       ...(project.primaryLanguage ? { primaryLanguage: project.primaryLanguage } : {}),
       ...(project.stats ? { stats: project.stats } : {}),
     }
