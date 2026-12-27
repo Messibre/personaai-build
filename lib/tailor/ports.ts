@@ -12,6 +12,8 @@ export interface CheckOptions {
   jobTitle?: string
   /** What to do with text that needs the AI check when that check cannot run. */
   onUnavailable?: "use_exact_fact" | "mark"
+  /** Show the user's exact fact in place of a sentence that failed the check. */
+  replaceRejected?: boolean
 }
 
 /** Every piece of text in `clean` has a state. Keys are sentence paths, see `sentencePath`. */
