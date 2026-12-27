@@ -1,0 +1,51 @@
+
+> personaai@0.1.0 build /home/user/personaai-build
+> next build
+
+▲ Next.js 16.2.4 (Turbopack)
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 5.2s
+  Running TypeScript ...
+  Finished TypeScript in 8.2s ...
+  Collecting page data using 3 workers ...
+  Generating static pages using 3 workers (0/27) ...
+  Generating static pages using 3 workers (6/27) 
+  Generating static pages using 3 workers (13/27) 
+  Generating static pages using 3 workers (20/27) 
+✓ Generating static pages using 3 workers (27/27) in 222ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /admin
+├ ƒ /api/admin/metrics
+├ ƒ /api/ai-content
+├ ƒ /api/ai-template
+├ ƒ /api/deploy
+├ ƒ /api/generate
+├ ƒ /api/github
+├ ƒ /api/import/repos
+├ ƒ /api/import/resume
+├ ƒ /api/job-match
+├ ƒ /api/job-match/cover-letter
+├ ƒ /api/notion
+├ ƒ /api/parse-resume
+├ ƒ /api/questions/draft
+├ ƒ /api/tailor/analyze
+├ ƒ /api/tailor/edit
+├ ƒ /api/tailor/generate
+├ ƒ /api/tailor/publish
+├ ƒ /api/tailor/publish/status
+├ ƒ /api/tailor/template-preview
+├ ƒ /api/vault/[id]
+├ ○ /job-match
+├ ○ /legacy
+├ ○ /tailor
+└ ○ /vault
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
