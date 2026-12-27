@@ -55,6 +55,8 @@ export const projectSchema = z
       .strict()
       .optional(),
     techs: z.array(z.string().min(1).max(100)),
+    /** Language and tools were read from GitHub or a resume. They stay out of every output until this is true. */
+    detailsConfirmed: z.boolean().optional(),
     facts: z.array(factSchema),
     sourceSnapshot: z
       .object({
@@ -75,6 +77,8 @@ export const experienceSchema = z
     title: z.string().min(1).max(200),
     start: z.string().max(50).optional(),
     end: z.string().max(50).optional(),
+    /** Company, title and dates. Missing means "not confirmed": older imports never asked. */
+    confirmed: z.boolean().optional(),
     facts: z.array(factSchema),
   })
   .strict()
@@ -87,6 +91,8 @@ export const educationSchema = z
     degree: z.string().max(200).optional(),
     start: z.string().max(50).optional(),
     end: z.string().max(50).optional(),
+    /** Missing means "not confirmed", as for experience. */
+    confirmed: z.boolean().optional(),
   })
   .strict()
 export type Education = z.infer<typeof educationSchema>
@@ -127,6 +133,8 @@ export const vaultSchema = z
     person: z
       .object({
         name: z.string().min(1).max(200),
+        /** False when the name came from an import and nobody has looked at it yet. */
+        nameConfirmed: z.boolean().optional(),
         email: z.string().email().max(320).optional(),
         links: z.array(urlSchema),
       })
