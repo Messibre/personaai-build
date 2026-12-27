@@ -10,9 +10,7 @@ const ONE_DAY_SECONDS = 24 * 60 * 60
  */
 const fitReportSchema = z.object({
   roleTitle: z.string(),
-  topRequirement: z.string().optional(),
   firstGap: z.string().optional(),
-  firstValue: z.string().optional(),
   projects: z.array(z.object({ id: z.string(), name: z.string(), covers: z.array(z.string()) })),
 })
 export type FitReport = z.infer<typeof fitReportSchema>
@@ -20,10 +18,8 @@ export type FitReport = z.infer<typeof fitReportSchema>
 export function toFitReport(ledger: EvidenceLedger): FitReport {
   return fitReportSchema.parse({
     roleTitle: ledger.roleTitle,
-    topRequirement: ledger.requirements[0]?.label,
-    firstGap: ledger.checks.find((check) => check.status === "missing")?.requirement.label,
-    firstValue: ledger.values[0],
-    projects: ledger.selectedProjects.map(({ project, covers }) => ({ id: project.id, name: project.name, covers: covers.slice(0, 2) })),
+      firstGap: ledger.checks.find((check) => check.status === "missing")?.requirement.label,
+      projects: ledger.selectedProjects.map(({ project, covers }) => ({ id: project.id, name: project.name, covers: covers.slice(0, 2) })),
   })
 }
 

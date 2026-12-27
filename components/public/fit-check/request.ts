@@ -15,7 +15,6 @@ export interface FitResult {
   analysisId: string
   analysis: Pick<JobAnalysis, "roleTitle">
   compatibility: { label: string; confidence: string }
-  explanation: { paragraph: string; aiEnhanced?: boolean }
   selectedProjects: Omit<SelectedProject, "score">[]
   requirementChecks: RequirementCheck[]
   summary: Pick<MatchSummary, "mustHave">

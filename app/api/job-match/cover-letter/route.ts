@@ -1,6 +1,6 @@
 import { z } from "zod"
-import { deterministicCoverLetter } from "@/lib/job-match/ai/cover-letter"
 import { fitBodyProblem, fitFailure, fitProblem } from "@/lib/job-match/http"
+import { fitLetter } from "@/lib/job-match/letter"
 import { getFitReport } from "@/lib/job-match/report/store"
 import { ONE_MINUTE_MS, withGuards } from "@/lib/security/guard"
 import { readJsonBody } from "@/lib/api/read-json"
@@ -28,7 +28,7 @@ async function handlePost(request: Request): Promise<Response> {
   try {
     const report = await getFitReport(parsed.data.analysisId)
     if (!report) return fitProblem(404, "ANALYSIS_EXPIRED", "This analysis expired. Run the job match again.")
-    const result = deterministicCoverLetter(report, parsed.data.options)
+    const result = fitLetter(report, parsed.data.options)
     return privateJson({ ok: true, status: "fallback", ...result, options: parsed.data.options, meta: { aiEnhanced: false } })
   } catch (error) {
     return fitFailure(error, "cover-letter")

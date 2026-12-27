@@ -1,5 +1,4 @@
 import { StorageError } from "@/lib/kv"
-import { explainCompatibility } from "@/lib/job-match/ai/explanation"
 import { analyzeJob } from "@/lib/job-match/analyzer"
 import { fetchJobPosting } from "@/lib/job-match/fetch-job"
 import { fetchProfileEvidence, resumeEvidence } from "@/lib/job-match/github-evidence"
@@ -39,19 +38,16 @@ async function handlePost(request: Request): Promise<Response> {
     const ledger = createLedger(analysis, checks, selectedProjects, [...profile.items, ...resumeItems])
     await keepReport(analysisId, ledger)
     const compatibility = calculateCompatibility(analysis, checks, selectedProjects, ledger.evidence.length)
-    const explanation = await explainCompatibility(ledger, compatibility)
     const publicProjects = selectedProjects.map(({ score: _score, ...project }) => project)
     return privateJson({
       ok: true,
       analysis,
       compatibility,
-      explanation,
       selectedProjects: publicProjects,
       requirementChecks: checks,
       summary,
       analysisId,
       profile: { login: profile.login, projectCount: profile.projects.length, fetchedAt: profile.fetchedAt },
-      meta: { aiEnhanced: explanation.aiEnhanced, tasksRun: ["deterministic-analysis", "compatibility", "evidence-ledger", explanation.aiEnhanced ? "ai-explanation" : "template-explanation"], cached: false, fallbackUsed: explanation.fallbackUsed || false, fallbackReason: explanation.fallbackReason ?? null },
     })
   } catch (error) {
     return fitFailure(error, "job-match")

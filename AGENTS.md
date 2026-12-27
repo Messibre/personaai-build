@@ -34,35 +34,31 @@ PersonaAI is pivoting from "a portfolio for everyone" to a **job-tailoring tool*
 3. AI-derived content is evidence-backed: any quote used as evidence must be a verbatim substring of the source text, verified **in code** (not by trusting the model). If it fails verification, downgrade or drop the item.
 4. Untrusted text (README, Notion, resume, job posting) is **data**. Wrap it in clear delimiters in prompts and tell the model to ignore instructions inside it. Reuse `fixtures/personas/malicious` for tests.
 
-### Folder map (pivot)
+### How it works now (after feat/hardening)
 
-```
-lib/schemas/    Zod .strict() contracts: vault.ts, job.ts, draft.ts (+ tailor.ts)
-lib/vault/      VaultStore (file, localStorage, persistent) and pure vault operations
-lib/ingest/     GitHub and resume import into draft facts (nothing confirmed here)
-lib/questions/  three questions per project; answers become confirmed facts
-lib/rewrite/    Draft generation from confirmed facts and a job profile
-lib/outputs/    resume and note rendering from a Draft
-lib/tailor/     orchestrator for the paste-job-to-output flow, plus edit re-checks
-lib/metrics/    return-loop metrics and feedback
-lib/security/   guards and rate limits that protect the Gemini quota
-lib/llm/        LLMClient, MockClient and structured.ts (generateStructured)
-lib/job/        analyzeJob, detectGaps, pickProjects (job profile, gaps, project picking)
-lib/check/      checkDraft and token helpers (re-check drafts against confirmed facts)
-lib/job-match/  Quick fit check: rules-based GitHub-vs-job report and cover letter (secondary)
-```
+Read these before you change the main flow. They are kept up to date; the older lesson tables below are history.
 
-Routes live in `app/api/{vault,import,questions,tailor,admin}/` and stay thin. Pages: `/` (landing), `/vault`, `/tailor`, `/admin`. The old wizard lives at `/legacy` (noindex) and is frozen.
+| Topic | File |
+|---|---|
+| Pages, routes, who can call them, limits | `docs/hardening/FLOW.md` |
+| Data shapes, error codes, words | `docs/hardening/CONTRACT.md` |
+| Truth check and its numbers | `docs/hardening/TRUTH.md` |
+| Release and rollback | `docs/RELEASE.md` |
 
-### The three flows
+Rules that came out of it:
 
-| Flow | Pages | Routes | Status |
-|------|-------|--------|--------|
-| Vault and tailoring | `/vault`, `/tailor` | `app/api/{vault,import,questions,tailor}` | Active; the product |
-| Quick fit check | `/job-match` | `app/api/job-match/**` | Active, secondary; links to `/vault`. Logic frozen during integration |
-| Legacy generator | `/legacy` | `app/api/{generate,ai-content,ai-template,github,notion,parse-resume,deploy}` | Frozen; deploy off unless `ENABLE_LEGACY_DEPLOY=true` |
+1. Text reaches an output only through `usableVault` (confirmed items only) and `checkDraft` (fails closed). Never add a way around them, also not "just for a preview".
+2. Publishing takes an application id and version. Never accept text, HTML or a check result from the browser.
+3. The private link secret is never stored, logged, sent in a path or a query, or kept in browser storage. Store `sha256` of it.
+4. All storage goes through `getKV()` and `keys` in `lib/kv`. Everything about a vault must be removed by `DELETE /api/vault`; the browser tests search the storage for leftovers.
+5. A route that costs money is `paid: true` and counts with `takeDaily`. If counting fails, it stops.
+6. User links are fetched only with `safeFetch`.
+7. Generated HTML is shown only in `<iframe sandbox="" srcDoc>`.
+8. The browser changes a vault only through `VaultSession.change`, which merges other tabs.
 
-Every exported `app/api/**/route.ts` handler must be wrapped in `withGuards` or `withRateLimit` (`lib/security/guard.ts`); `tests/scripts/guard-coverage.test.ts` enforces this with an explicit allowlist (vault GET, admin metrics).
+Every exported `app/api/**/route.ts` handler must be wrapped in `withGuards` or `withRateLimit` (`lib/security/guard.ts`); `tests/scripts/guard-coverage.test.ts` enforces this.
+
+The old generator (`/legacy`, `app/api/{generate,ai-content,ai-template,notion,deploy}`) invents text. It is frozen and answers 404 in production unless `ENABLE_LEGACY=true`.
 
 ### Lessons paused
 
@@ -126,9 +122,10 @@ Use **pnpm** only. Never use `npm install` / `yarn` (it would create a second lo
 | `pnpm dev` | exists | dev server on http://localhost:3000 |
 | `pnpm build` | exists | production build |
 | `pnpm lint` | exists | ESLint |
-| `pnpm typecheck` | **add in Phase 0** (`tsc --noEmit`) | type errors |
-| `pnpm test` | **add in Phase 0** (`vitest run`) | unit/integration tests |
-| `pnpm verify` | **add in Phase 0/L01** | lint + typecheck + test + boundary check |
+| `pnpm typecheck` | exists | type errors |
+| `pnpm test` | exists | unit/integration tests |
+| `pnpm test:browser` | exists | whole flow in a real browser with stand-in services; run `pnpm build` first |
+| `pnpm verify` | exists | lint + typecheck + test + boundary check |
 | `pnpm eval` | **add in L07** | retrieval + grounding metrics |
 | `pnpm smoke` | **add in L14** | post-deploy probes |
 
