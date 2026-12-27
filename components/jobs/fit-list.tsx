@@ -3,18 +3,17 @@ import { listWords, type FitLine } from "@/lib/client/jobs-fit"
 
 function Lines({ lines }: { lines: readonly FitLine[] }) {
   return (
-    <ul className="flex flex-col gap-5">
+    <ul className="flex flex-col gap-4">
       {lines.map((line) => (
         <li key={line.id}>
-          <p className="font-serif text-lg leading-snug">{line.fact ? <span className="mark-supported">{line.label}</span> : line.label}</p>
-          {line.fact ? (
-            <FactLine source={line.fact.source}>{line.fact.text}</FactLine>
-          ) : (
-            <p className="text-caution">
-              No fact for this.
-              {line.close.length > 0 && <span className="text-muted-foreground"> You have something close: {listWords(line.close)}.</span>}
-            </p>
-          )}
+          <p className="flex flex-wrap items-baseline gap-x-3">
+            <span className="font-serif text-lg leading-snug">{line.fact ? <span className="mark-supported">{line.label}</span> : line.label}</span>
+            {!line.fact && <span className="text-caution">No fact for this</span>}
+            {/* A skill with the same name says nothing new, so it needs no line of its own. */}
+            {line.fact?.text === line.label && <span className="text-muted-foreground">{line.fact.source}</span>}
+          </p>
+          {line.fact && line.fact.text !== line.label && <FactLine source={line.fact.source}>{line.fact.text}</FactLine>}
+          {line.close.length > 0 && <p className="text-sm text-muted-foreground">You have something close: {listWords(line.close)}</p>}
         </li>
       ))}
     </ul>

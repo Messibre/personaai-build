@@ -187,6 +187,7 @@ function NewJobForm({ vault, session }: { vault: Vault; session: VaultSession })
         company={form.company}
         choices={form.choices}
         again={form.sent !== null}
+        closedToday={failure?.code === "daily_limit"}
         onChange={(changes: Partial<JobChoices>) => form.choices && change({ choices: { ...form.choices, ...changes } })}
         onPosting={() => {
           setFailure(null)
@@ -196,8 +197,9 @@ function NewJobForm({ vault, session }: { vault: Vault; session: VaultSession })
         onWrite={start}
       >
         {failure && (
-          <Notice tone={failure.code === "choice" ? "caution" : "problem"} live title={failure.code === "choice" ? "Something is missing" : "This job was not written yet"}>
+          <Notice tone={failure.kind === "refused" && failure.code !== "choice" ? "problem" : "caution"} live title={failure.code === "choice" ? "Something is missing" : "This job was not written yet"}>
             {failure.message}
+            {failure.code === "daily_limit" && " The posting and your choices stay in this tab. You can also keep the posting text yourself."}
           </Notice>
         )}
         <p role="status" className="text-muted-foreground empty:hidden">

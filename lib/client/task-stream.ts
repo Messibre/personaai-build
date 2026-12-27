@@ -1,5 +1,5 @@
 import type { GenerateRequest, TaskEvent, TaskStage } from "@/lib/applications/requests"
-import { asFailure, request, RequestFailure, send } from "./request"
+import { asFailure, request, RequestFailure, send, type FailureKind } from "./request"
 
 export type TaskResult =
   | { type: "done"; applicationId: string }
@@ -50,6 +50,8 @@ export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenera
   }
 }
 
+const KIND: Record<string, FailureKind> = { ai_down: "ai_down", daily_limit: "limit", too_many_requests: "limit", limits_down: "down", storage_down: "down" }
+
 const CUT_OFF = new RequestFailure("offline", "The connection was lost while we were writing. It may still be running. Try again to see the result. You do not start it twice.", "cut_off")
 
 export interface TaskOptions {
@@ -77,7 +79,7 @@ export async function runTask(body: GenerateRequest, { signal, onStage, open = o
         for await (const event of readEvents(response.body)) {
           if (event.type === "stage") onStage(event.stage)
           else if (event.type === "done") return event
-          else return { type: "failed", failure: new RequestFailure(event.code === "ai_down" ? "ai_down" : "refused", event.error, event.code), again: event.retry }
+          else return { type: "failed", failure: new RequestFailure(KIND[event.code] ?? "refused", event.error, event.code), again: event.retry }
         }
       }
     } catch (error) {

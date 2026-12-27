@@ -23,6 +23,8 @@ interface FitStepProps {
   choices: JobChoices
   /** A request was sent before and may still have a result. */
   again: boolean
+  /** The limit for today is used up. Another try now would end the same way. */
+  closedToday: boolean
   onChange: (changes: Partial<JobChoices>) => void
   onPosting: () => void
   onWrite: () => void
@@ -30,10 +32,12 @@ interface FitStepProps {
   children?: ReactNode
 }
 
-export function FitStep({ vault, job, picks, company, choices, again, onChange, onPosting, onWrite, children }: FitStepProps) {
+export function FitStep({ vault, job, picks, company, choices, again, closedToday, onChange, onPosting, onWrite, children }: FitStepProps) {
   const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => heading.current?.focus({ preventScroll: true }), [])
-  useEffect(() => window.scrollTo({ top: 0 }), [])
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true })
+    window.scrollTo({ top: 0 })
+  }, [])
   const lines = useMemo(() => fitLines(job, vault), [job, vault])
   const { toReview, name } = confirmedSummary(vault)
 
@@ -79,12 +83,14 @@ export function FitStep({ vault, job, picks, company, choices, again, onChange, 
             </More>
           </div>
           {children}
-          <div className="flex flex-col items-start gap-2">
+          {!closedToday && (
+            <div className="flex flex-col items-start gap-2">
             <Button type="button" size="lg" onClick={onWrite}>
               {again ? "Try again" : "Write for this job"}
             </Button>
             <p className="text-sm text-muted-foreground">You get a page, a resume and a note. Nobody else sees them.</p>
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -130,7 +136,7 @@ function Projects({ vault, job, picks, chosen, onChange }: ProjectsProps) {
   return (
     <fieldset>
       <legend className="font-serif text-2xl font-medium">Projects to show</legend>
-      <p className="text-muted-foreground">{suggested.length > 0 ? "We suggest these, because they show the most of what the job asks for." : "None of your projects matches this job clearly. You can still show one."}</p>
+      <p className="pt-1.5 text-muted-foreground">{suggested.length > 0 ? "We suggest these, because they show the most of what the job asks for." : "None of your projects matches this job clearly. You can still show one."}</p>
       <div className="mt-2">{suggested.map(row)}</div>
       {others.length > 0 && (
         <More summary={`Other projects (${others.length})`}>
