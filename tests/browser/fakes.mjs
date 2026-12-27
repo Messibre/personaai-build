@@ -68,6 +68,11 @@ function vercel(url, init) {
   const method = (init.method ?? "GET").toUpperCase()
   const body = init.body ? JSON.parse(init.body) : {}
   const parts = url.pathname.split("/").filter(Boolean)
+  // Like the real answer: a project says which deployment its public address shows.
+  const withTarget = (project) => {
+    const id = state.aliases[`${project.name}.vercel.app`]
+    return id ? { ...project, targets: { production: { id, alias: [`${project.name}.vercel.app`] } } } : project
+  }
   const save = (value, status) => (writeJson("vercel.json", state), reply(value, status))
 
   if (parts[1] === "projects") {
@@ -84,8 +89,8 @@ function vercel(url, init) {
       delete state.aliases[`${key}.vercel.app`]
       return save({}, 200)
     }
-    if (!key) return parts[2] ? reply({ error: { code: "not_found" } }, 404) : reply({ projects: Object.values(state.projects) })
-    return reply(state.projects[key])
+    if (!key) return parts[2] ? reply({ error: { code: "not_found" } }, 404) : reply({ projects: Object.values(state.projects).filter((project) => project.name.includes(url.searchParams.get("search") ?? "")).map(withTarget) })
+    return reply(withTarget(state.projects[key]))
   }
   if (parts[1] === "deployments" && method === "POST") {
     if (!state.projects[body.project ?? body.name]) return reply({ error: { code: "not_found" } }, 404)
