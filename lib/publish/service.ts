@@ -1,3 +1,5 @@
+import type { BlockedReason } from "@/lib/applications/check-stamp"
+import type { PortfolioExtras } from "@/lib/applications/render"
 import { getApplication } from "@/lib/applications/store"
 import { sha256, StorageError, type KV } from "@/lib/kv"
 import type { ApplicationRecord } from "@/lib/schemas/application"
@@ -5,7 +7,6 @@ import type { PageRecord, PageView } from "@/lib/schemas/page"
 import { loadVault, type StoredVault } from "@/lib/vault/repo"
 import { deploymentConfig, guardHtml, readBuildId } from "./html-guard"
 import type { ScannedHtml } from "./html-scan"
-import type { BlockedReason, RenderOptions } from "./ports"
 import { publicInfoOf, type PublicInfo } from "./public-info"
 import { changePage, createPage, isPaused, LOCK_SECONDS, lockPage, newProjectName, pageIdFor, pagesOfVault, readPage, toPageView } from "./store"
 import { createDeployment, deleteProject, ensureProject, getDeployment, getProject, PublishError, type OpenedPage, type VercelConfig } from "./vercel"
@@ -27,8 +28,8 @@ export interface PublishDeps {
   /** The environment switch. The stored switch is read from kv. */
   allowed: () => boolean
   withinDailyCap: (name: string, subject: string, max: number, kv: KV, now: number) => Promise<boolean>
-  blockedReason: (record: ApplicationRecord, stored: StoredVault, now: number) => BlockedReason
-  render: (record: ApplicationRecord, vault: StoredVault["vault"], options: RenderOptions) => string
+  blockedReason: (record: ApplicationRecord, vault: StoredVault["vault"], now: Date) => BlockedReason
+  render: (record: ApplicationRecord, vault: StoredVault["vault"], options: Required<PortfolioExtras>) => string
   reportUrl: (pageId: string) => string
 }
 
@@ -68,7 +69,7 @@ async function prepare(vaultId: string, applicationId: string, options: { versio
   if (options.version !== undefined && record.version !== options.version) {
     return refuse(409, "version_conflict", "This job changed in another tab. Reload it and look at the page again before you publish.")
   }
-  const reason = deps.blockedReason(record, stored, deps.now())
+  const reason = deps.blockedReason(record, stored.vault, new Date(deps.now()))
   if (reason) return refuse(409, reason, BLOCKED[reason])
 
   const pageId = pageIdFor(vaultId, applicationId)

@@ -1,6 +1,7 @@
 import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
+import { confirmDetails } from "../helpers/e2e"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { GET as adminList, POST as adminChange } from "@/app/api/admin/pages/route"
 import { GET as adminReports } from "@/app/api/admin/reports/route"
@@ -10,15 +11,11 @@ import { GET as list, POST as publish } from "@/app/api/pages/route"
 import { POST as report } from "@/app/api/report/route"
 import { saveApplication } from "@/lib/applications/store"
 import { getKV, keys } from "@/lib/kv"
-import type * as Ports from "@/lib/publish/ports"
 import type { PageView } from "@/lib/schemas/page"
 import { startSession } from "@/lib/session/session"
 import { createVault, saveVault } from "@/lib/vault/repo"
 import { loadAlexVault } from "../outputs/helpers"
 import { APP_A, checkedApplication, FakeVercel, PROVIDER_SECRET } from "./helpers"
-
-// Only the template is replaced: the real ones are changed by another branch and have their own tests.
-vi.mock("@/lib/publish/ports", async (original) => ({ ...(await original<typeof Ports>()), renderPortfolio: (await import("./helpers")).simplePage }))
 
 const errors = vi.spyOn(console, "error").mockImplementation(() => undefined)
 let dir: string
@@ -50,7 +47,7 @@ beforeEach(async () => {
 
   const { stored, linkHash } = await createVault("Alex Chen")
   vaultId = stored.vault.id
-  const vault = { ...loadAlexVault(), id: vaultId }
+  const vault = { ...confirmDetails(loadAlexVault()), id: vaultId }
   await saveVault(vault, 1)
   const expiresAt = new Date(Date.now() + 86_400_000).toISOString()
   const record = checkedApplication(vault, { vaultId })

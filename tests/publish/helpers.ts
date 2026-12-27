@@ -1,14 +1,18 @@
 import { saveApplication } from "@/lib/applications/store"
 import { keys, MemoryKV, sha256 } from "@/lib/kv"
-import { blockedReason, draftHash, withinDailyCap, type RenderOptions } from "@/lib/publish/ports"
+import { blockedReason, stampDraft } from "@/lib/applications/check-stamp"
+import { draftTexts } from "@/lib/applications/draft-texts"
+import type { PortfolioExtras } from "@/lib/applications/render"
+import { withinDailyCap } from "@/lib/publish/ports"
+import { outputVault } from "@/lib/tailor/output-vault"
 import type { PublishDeps, PublishInput } from "@/lib/publish/service"
 import { openPublishedPage, type FetchLike } from "@/lib/publish/vercel"
 import type { ApplicationRecord } from "@/lib/schemas/application"
-import { sentencePath } from "@/lib/schemas/tailor"
 import type { Vault } from "@/lib/schemas/vault"
 import { reconcileSelection } from "@/lib/tailor/preferences"
 import { e } from "@/lib/templates"
 import type { StoredVault } from "@/lib/vault/repo"
+import { confirmDetails } from "../helpers/e2e"
 import { draftFor, loadAlexVault, uxJob, uxPicks } from "../outputs/helpers"
 
 export const START = Date.parse("2026-12-27T10:00:00.000Z")
@@ -22,15 +26,7 @@ export const PROVIDER_SECRET = "internal provider detail 8841"
 export function checkedApplication(vault: Vault, overrides: Partial<ApplicationRecord> = {}): ApplicationRecord {
   const picks = overrides.picks ?? uxPicks.filter((pick) => vault.projects.some((project) => project.id === pick.projectId))
   const draft = overrides.draft ?? draftFor(vault, uxJob, picks)
-  const facts = [...vault.projects, ...vault.experience].flatMap((item) => item.facts)
-  const used = new Set([...draft.about, ...draft.projects.flatMap((project) => project.sentences), ...draft.resumeBullets, ...draft.note].flatMap((sentence) => sentence.factIds))
-  const paths = [
-    ...(draft.tagline.trim() ? [sentencePath("tagline")] : []),
-    ...draft.about.map((_, index) => sentencePath("about", index)),
-    ...draft.projects.flatMap((project) => project.sentences.map((_, index) => sentencePath("projects", index, project.projectId))),
-    ...draft.resumeBullets.map((_, index) => sentencePath("resumeBullets", index)),
-    ...draft.note.map((_, index) => sentencePath("note", index)),
-  ]
+  const selection = overrides.selection ?? reconcileSelection(vault)
   const at = new Date(START).toISOString()
   return {
     version: 1,
@@ -44,19 +40,18 @@ export function checkedApplication(vault: Vault, overrides: Partial<ApplicationR
     job: uxJob,
     gaps: [],
     picks,
-    selection: reconcileSelection(vault),
+    selection,
     template: "minimal-clean",
     colorScheme: "ocean",
     draft,
     removed: [],
-    check: {
-      checkedAt: at,
-      expiresAt: new Date(START + 7 * 86_400_000).toISOString(),
+    check: stampDraft({
+      draft,
+      states: Object.fromEntries(draftTexts(draft).map((item) => [item.path, "exact" as const])),
+      vault: outputVault(vault, selection),
       vaultVersion: 1,
-      draftHash: draftHash(draft),
-      facts: Object.fromEntries(facts.filter((fact) => used.has(fact.id)).map((fact) => [fact.id, sha256(fact.text)])),
-      states: Object.fromEntries(paths.map((path) => [path, "exact" as const])),
-    },
+      now: new Date(START),
+    }),
     ...overrides,
   }
 }
@@ -166,7 +161,7 @@ export class FakeVercel {
 }
 
 /** A plain, safe page. The real templates are tested by their own suite. */
-export function simplePage(record: ApplicationRecord, vault: Vault, options: RenderOptions): string {
+export function simplePage(record: ApplicationRecord, vault: Vault, options: Required<PortfolioExtras>): string {
   const text = [...record.draft.about, ...record.draft.projects.flatMap((project) => project.sentences)].map((sentence) => `<p>${e(sentence.text)}</p>`).join("")
   return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${e(vault.person.name)}</title><meta name="personaai-build" content="${options.buildId}"></head><body><h1>${e(vault.person.name)}</h1><h2>${record.colorScheme}</h2>${text}<a href="${e(options.reportUrl)}">Report this page</a><script>document.title</script></body></html>`
 }
@@ -175,7 +170,7 @@ export async function setUp(options: { legacyHash?: string; vault?: Vault } = {}
   const clock = { now: START }
   const kv = new MemoryKV(() => clock.now)
   const vercel = new FakeVercel()
-  const vault: Vault = { ...(options.vault ?? loadAlexVault()), id: VAULT_ID }
+  const vault: Vault = { ...confirmDetails(options.vault ?? loadAlexVault()), id: VAULT_ID }
   const stored: StoredVault = { version: 1, vault, meta: { createdAt: vault.createdAt, ...(options.legacyHash ? { legacyHash: options.legacyHash } : {}) } }
   await kv.set(keys.vault(VAULT_ID), JSON.stringify(stored))
   await saveApplication(checkedApplication(vault), null, kv)

@@ -1,13 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto"
 import { getKV, keys, sha256, StorageError, type KV } from "@/lib/kv"
-import { buildTemplateData } from "@/lib/rewrite/to-template"
-import type { ApplicationRecord } from "@/lib/schemas/application"
-import { sentencePath } from "@/lib/schemas/tailor"
 import { clientKey } from "@/lib/security/rate-limit"
-import { selectedVault } from "@/lib/tailor/selected-vault"
-import { buildPortfolioHtml, e } from "@/lib/templates"
-import type { Vault } from "@/lib/schemas/vault"
-import type { StoredVault } from "@/lib/vault/repo"
 
 /*
  * Stand-ins for code other agents own. Everything the merge has to swap is in this one file.
@@ -15,70 +8,6 @@ import type { StoredVault } from "@/lib/vault/repo"
  */
 
 type Env = Record<string, string | undefined>
-export type BlockedReason = null | "not_checked" | "facts_changed" | "check_expired"
-
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`
-  if (value && typeof value === "object") {
-    const entries = Object.entries(value).filter(([, item]) => item !== undefined)
-    return `{${entries.sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(",")}}`
-  }
-  return JSON.stringify(value) ?? "null"
-}
-
-export function draftHash(draft: ApplicationRecord["draft"]): string {
-  return sha256(canonical(draft))
-}
-
-// lead: swap after merging hardening/applications (lib/applications/check-stamp.ts)
-export function blockedReason(record: ApplicationRecord, stored: StoredVault, now: number): BlockedReason {
-  const { check, draft } = record
-  const sentences = [
-    ...draft.about.map((sentence, index) => ({ sentence, path: sentencePath("about", index) })),
-    ...draft.projects.flatMap((project) => project.sentences.map((sentence, index) => ({ sentence, path: sentencePath("projects", index, project.projectId) }))),
-    ...draft.resumeBullets.map((sentence, index) => ({ sentence, path: sentencePath("resumeBullets", index) })),
-    ...draft.note.map((sentence, index) => ({ sentence, path: sentencePath("note", index) })),
-  ]
-  const paths = [...(draft.tagline.trim() ? [sentencePath("tagline")] : []), ...sentences.map((item) => item.path)]
-  const states = Object.values(check.states)
-  if (check.draftHash !== draftHash(draft)) return "not_checked"
-  if (states.includes("not_checked") || paths.some((path) => !Object.hasOwn(check.states, path))) return "not_checked"
-  if (sentences.some(({ sentence }) => sentence.factIds.length === 0 || sentence.factIds.some((id) => !Object.hasOwn(check.facts, id)))) return "not_checked"
-  if (!(Date.parse(check.expiresAt) > now)) return "check_expired"
-  const facts = new Map([...stored.vault.projects, ...stored.vault.experience].flatMap((item) => item.facts).map((fact) => [fact.id, fact]))
-  for (const [id, hash] of Object.entries(check.facts)) {
-    const fact = facts.get(id)
-    if (!fact?.confirmed || sha256(fact.text) !== hash) return "facts_changed"
-  }
-  return null
-}
-
-export interface RenderOptions {
-  buildId: string
-  pageId: string
-  indexable: boolean
-  reportUrl: string
-}
-
-// lead: swap after merging hardening/applications (renderPortfolio)
-export function renderPortfolio(record: ApplicationRecord, vault: Vault, options: RenderOptions): string {
-  const html = buildPortfolioHtml(
-    buildTemplateData({
-      vault: selectedVault(vault, record.selection),
-      draft: record.draft,
-      picks: record.picks,
-      config: {
-        template: record.template,
-        colorScheme: record.colorScheme,
-        sections: ["about", "skills", "projects", "experience", "education", "github-stats", "contact"],
-        socialLinks: {},
-      },
-    }),
-  )
-  return html
-    .replace(/<meta name="robots"[^>]*>/, () => `<meta name="robots" content="${options.indexable ? "index, follow" : "noindex, nofollow"}">\n<meta name="personaai-build" content="${e(options.buildId)}">`)
-    .replace("</body>", () => `<p><a href="${e(options.reportUrl)}" rel="nofollow">Report this page</a></p>\n</body>`)
-}
 
 // lead: swap after merging hardening/access (lib/security/limits.ts). Throws when storage is down, so callers must refuse.
 export async function withinDailyCap(name: string, subject: string, max: number, kv: KV, now: number): Promise<boolean> {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { keys, StorageError } from "@/lib/kv"
 import { readBuildId } from "@/lib/publish/html-guard"
-import { renderPortfolio } from "@/lib/publish/ports"
+import { renderPortfolio } from "@/lib/applications/render"
 import { DAILY_LIMITS, getPage, hasPublicPage, listPages, previewPage, publishPage, VERIFY_LIMIT_MS, type PageResult } from "@/lib/publish/service"
 import { LOCK_SECONDS, pageIdFor, readPage, setPaused } from "@/lib/publish/store"
 import { getDeployment, openPublishedPage } from "@/lib/publish/vercel"
@@ -125,7 +125,7 @@ describe("what may be published", () => {
     ["a sentence has no state", "not_checked", (record) => ({ ...record, check: { ...record.check, states: {} } })],
     ["the check is old", "check_expired", (record) => ({ ...record, check: { ...record.check, expiresAt: "2026-12-27T09:59:59.000Z" } })],
     ["a fact changed", "facts_changed", (record) => ({ ...record, check: { ...record.check, facts: Object.fromEntries(Object.keys(record.check.facts).map((id) => [id, "0".repeat(64)])) } })],
-    ["a sentence uses a fact that was not in the check", "not_checked", (record) => ({ ...record, check: { ...record.check, facts: {} } })],
+    ["a sentence uses a fact that was not in the check", "facts_changed", (record) => ({ ...record, check: { ...record.check, facts: {} } })],
   ])("refuses when %s", async (_name, code, change) => {
     const world = await setUp()
     await edit(world, change)

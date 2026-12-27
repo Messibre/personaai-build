@@ -5,7 +5,6 @@ import type { ApplicationRecord } from "@/lib/schemas/application"
 import type { Vault } from "@/lib/schemas/vault"
 import { outputVault } from "@/lib/tailor/output-vault"
 import { buildPortfolioHtml } from "@/lib/templates"
-import type { TemplateData } from "@/lib/templates/shared/types"
 import type { PortfolioConfig } from "@/lib/types"
 import { textStandings } from "./check-stamp"
 import { draftFromTexts } from "./draft-texts"
@@ -20,9 +19,6 @@ export interface PortfolioExtras {
   indexable?: boolean
   reportUrl?: string
 }
-
-// lead: the templates branch adds this second argument. Then call buildPortfolioHtml directly.
-const buildPage: (data: TemplateData, extras?: PortfolioExtras) => string = buildPortfolioHtml
 
 /**
  * What every output starts from: the vault as it is now, and only text whose facts still stand.
@@ -42,7 +38,7 @@ function sources(record: ApplicationRecord, vault: Vault) {
 
 export function renderPortfolio(record: ApplicationRecord, vault: Vault, extras?: PortfolioExtras): string {
   const config: PortfolioConfig = { template: record.template, colorScheme: record.colorScheme, sections: [...SECTIONS], socialLinks: {} }
-  return buildPage(buildTemplateData({ ...sources(record, vault), config }), extras)
+  return buildPortfolioHtml(buildTemplateData({ ...sources(record, vault), config }), extras)
 }
 
 export function renderApplication(record: ApplicationRecord, vault: Vault): ApplicationOutputs {
