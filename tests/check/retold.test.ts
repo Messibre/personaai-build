@@ -27,6 +27,8 @@ const LIES: [group: string, fact: string, lie: string][] = [
   ["a dropped failure", "Refused to sell user data.", "I sold user data."],
   ["a dropped failure", "Forgot to back up 40 servers.", "I backed up 40 servers."],
   ["a dropped failure", "The launch of the app was cancelled.", "I launched the app."],
+  ["a dropped limit", "Cut the noise only in the test hall.", "I cut the noise."],
+  ["a dropped limit", "Opened the shop just for one day.", "I opened the shop."],
   ["a number word", "Reviewed revenue twice a month with the finance lead.", "I doubled revenue."],
   ["a number word", "Published the sales report twice a week.", "I doubled sales."],
   ["a number word", "Tested half of the errors by hand.", "I halved the errors."],

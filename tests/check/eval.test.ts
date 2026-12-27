@@ -22,9 +22,18 @@ describe("truth eval, with an AI that approves everything", () => {
     expect(report.falseRejects.length).toBeLessThanOrEqual(130)
   })
 
-  it.runIf(OTHER)("reports another set", async () => {
-    const report = await runEval(loadCases(path.resolve(OTHER ?? "")), checkDraft)
-    console.info(`[truth eval] ${OTHER}\n${formatReport(report, true)}`)
-    expect(report.trueCount + report.falseCount).toBeGreaterThan(0)
+  // Sets written by somebody who did not write the rules. Each was a fair score once; now they guard what was reached.
+  it.each(["heldout-1.json", "heldout-2.json"])("keeps no false sentence of %s", async (file) => {
+    const report = await runEval(loadCases(path.resolve("evals/truth", file)), checkDraft)
+    console.info(`[truth eval] ${file}\n${formatReport(report, false)}`)
+    expect(report.falseAccepts.map((item) => item.sentence)).toEqual([])
   })
+
+  if (OTHER) {
+    it("reports another set", async () => {
+      const report = await runEval(loadCases(path.resolve(OTHER)), checkDraft)
+      console.info(`[truth eval] ${OTHER}\n${formatReport(report, true)}`)
+      expect(report.trueCount + report.falseCount).toBeGreaterThan(0)
+    })
+  }
 })

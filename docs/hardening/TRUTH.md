@@ -20,8 +20,10 @@ No real model was measured.
 | Dev set: 284 true, 726 false | first checker | 630 (86.8%) | 16 (5.6%) |
 | Dev set: 284 true, 726 false | second checker | 130 (17.9%) | 39 (13.7%) |
 | Dev set: 284 true, 726 false | now | 0 | 130 (45.8%) |
-| Held-out set: 79 true, 98 false | first checker | 75 (76.5%) | 10 (12.7%) |
-| Held-out set: 79 true, 98 false | second checker | 3 (3.1%) | 47 (59.5%) |
+| Held-out set 1: 79 true, 98 false | first checker | 75 (76.5%) | 10 (12.7%) |
+| Held-out set 1: 79 true, 98 false | second checker | 3 (3.1%) | 47 (59.5%) |
+| Held-out set 2: 90 true, 104 false | first checker | 100 (96.2%) | 3 (3.3%) |
+| **Held-out set 2: 90 true, 104 false** | **now** | **1 (1.0%)** | **79 (87.8%)** |
 
 **The zero is not a promise.** The rules were changed until the dev set passed, so it is a regression test and not a fair score.
 The second checker shows why: it also had zero on its own dev set and 3.1% on the held-out set. A reviewer then wrote 32 lies against it, and all 32 got through.
@@ -32,10 +34,12 @@ Three labels in these rounds were corrected after the run, because the sentences
 Most true sentences in these rounds stay close to the fact. Freer rewordings are rejected far more often: 123 of 217 in the older part of the dev set (57%).
 The same author wrote the rules and the rounds, so an outside set may do worse.
 
-The held-out set was written by someone else and was run once, on the second checker. It is used up (`evals/truth/heldout.json`).
-The checker as it is now has no held-out score yet. It needs a new set.
+**The last line is the fair score.** Held-out set 2 was written for the checker as it is now, by the reviewer, who did not write the rules and did not look at them again. They had read the earlier rules during the review.
+It was run once. One lie got through: "stopped the leak only in the lab" was told as "stopped the leak". Words like "only" must now stay, and that is the only change made after the run. No rule was changed to accept more of its true sentences.
+Both held-out sets are used up. They are now regression tests (`evals/truth/heldout-1.json`, `heldout-2.json`).
 
-About half of the honest rewordings are rejected. That is a real cost in style: when we write for a job, the exact confirmed fact is shown in place of a rejected sentence, so results read closer to the user's own words than to polished text.
+**The price is high.** Almost 9 of 10 honest rewordings are refused. When that happens the exact confirmed fact is shown in its place. So a result is mostly the right facts, chosen and ordered for the job, in the user's own words. It is not polished text.
+We chose this side on purpose: a refused true sentence costs style, a kept false one breaks the promise. To accept more, build a new dev set of honest rewordings first, and measure on a new held-out set.
 
 ## Run it
 

@@ -56,6 +56,7 @@ export const LIMITERS: readonly (readonly string[])[] = [
   "partly partially partial some sometimes occasionally usually often mostly mainly largely nearly almost barely hardly rarely".split(" "),
   "learn learned learning learnt study studied studying beginner basic basics novice".split(" "),
   "myself yourself himself herself themselves self".split(" "),
+  "only just merely solely".split(" "),
   "alleged allegedly reportedly expected estimated estimate estimates projected potential potentially".split(" "),
 ]
 
