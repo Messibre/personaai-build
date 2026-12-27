@@ -7,6 +7,12 @@ If this file and a chat instruction disagree, **stop and ask**. Do not pick one 
 
 ---
 
+## Approved task exception: feat/hardening
+
+The repo owner approved one task on `feat/hardening`: close the security gaps, prove the whole flow end to end, and redesign the interface. For this task only, this section replaces the "wait for approval", "stop and ask" and "allowed paths" rules, and allows edits to any file the work needs, including CI and `next.config.mjs`.
+
+All other rules stay: confirmed facts only, evidence checked in code, tests for every change, no weakened tests, pnpm only, no secrets, no `any`. A new package is allowed only when really needed, each with a short ADR. This task does not push, merge or deploy, and does not touch production services.
+
 ## Approved task exception: feat/update-flow
 
 The user approved a cross-module Work Vault flow overhaul on `feat/update-flow`: profile/contact editing, combined imports, selection and grounded rewriting, shared output/template rendering, guarded active-flow publishing, and corresponding routes, security helpers and tests. These changes may span the task scopes below. Legacy generation, wizard and legacy deployment remain frozen. Confirmed-fact safety, evidence verification, guards and mandatory verification still apply. No dependency additions without approval.
