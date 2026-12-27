@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import process from "node:process";
 
+// The steps do not depend on each other, so they run side by side. Output is kept apart and printed per step.
 const steps = [
   { name: "Lint", command: "pnpm", args: ["lint"] },
   { name: "TypeScript Check", command: "pnpm", args: ["typecheck"] },
@@ -10,30 +11,33 @@ const steps = [
   { name: "Boundary Check", command: "node", args: ["scripts/boundary-check.mjs"] },
 ];
 
-console.log("\x1b[1m\x1b[36m=== Running PersonaAI Verification Suite (pnpm verify) ===\x1b[0m\n");
-
-const startTime = Date.now();
-
-for (let i = 0; i < steps.length; i++) {
-  const step = steps[i];
-  const stepNum = `[${i + 1}/${steps.length}]`;
-  console.log(`\x1b[34m${stepNum} Running ${step.name}...\x1b[0m`);
-
-  const stepStart = Date.now();
-  const result = spawnSync(step.command, step.args, {
-    stdio: "inherit",
-    shell: true,
+function run(step) {
+  const started = Date.now();
+  return new Promise((resolve) => {
+    const chunks = [];
+    const child = spawn(step.command, step.args, { shell: true });
+    child.stdout.on("data", (chunk) => chunks.push(chunk));
+    child.stderr.on("data", (chunk) => chunks.push(chunk));
+    child.on("error", (error) => resolve({ step, code: 1, output: String(error), seconds: 0 }));
+    child.on("close", (code) =>
+      resolve({ step, code: code ?? 1, output: Buffer.concat(chunks).toString("utf8"), seconds: (Date.now() - started) / 1000 }),
+    );
   });
-  const duration = ((Date.now() - stepStart) / 1000).toFixed(1);
-
-  if (result.status !== 0) {
-    console.error(`\n\x1b[31m✖ ${step.name} failed with exit code ${result.status} (${duration}s)\x1b[0m\n`);
-    process.exit(result.status || 1);
-  }
-
-  console.log(`\x1b[32m✔ ${step.name} passed (${duration}s)\x1b[0m\n`);
 }
 
-const totalDuration = ((Date.now() - startTime) / 1000).toFixed(1);
-console.log(`\x1b[1m\x1b[32m✔ All verification steps passed successfully in ${totalDuration}s!\x1b[0m\n`);
-process.exit(0);
+console.log("=== Running PersonaAI Verification Suite (pnpm verify) ===\n");
+const started = Date.now();
+const results = await Promise.all(steps.map(run));
+
+for (const { step, code, output, seconds } of results) {
+  console.log(`--- ${step.name}: ${code === 0 ? "passed" : `FAILED (exit code ${code})`} in ${seconds.toFixed(1)}s ---`);
+  console.log(output.trimEnd(), "\n");
+}
+
+const failed = results.filter((result) => result.code !== 0);
+const total = ((Date.now() - started) / 1000).toFixed(1);
+if (failed.length > 0) {
+  console.error(`✖ Failed: ${failed.map((result) => result.step.name).join(", ")} (${total}s)`);
+  process.exit(1);
+}
+console.log(`✔ All ${steps.length} verification steps passed in ${total}s`);
