@@ -38,7 +38,7 @@ export default function Home() {
       <main id="main">
         <JsonLd data={webApplicationData(DESCRIPTION)} />
         <div className="mx-auto flex max-w-5xl flex-col gap-x-12 gap-y-3 px-4 pb-5 pt-2 sm:px-6 md:gap-y-8 md:pb-10 md:pt-8 lg:flex-row lg:items-end lg:justify-between">
-          <h1 className="text-[2.125rem] leading-[1.1] tracking-tight sm:text-5xl lg:shrink-0 lg:text-[3.5rem]">
+          <h1 className="text-[clamp(1.75rem,8.7vw,2.125rem)] leading-[1.1] tracking-tight sm:text-5xl lg:shrink-0 lg:text-[3.5rem]">
             Write to each job. <br />
             Say only what you did.
           </h1>

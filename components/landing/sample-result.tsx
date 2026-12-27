@@ -93,7 +93,7 @@ export function SampleResult() {
         <Sheet title="The note">
           <p className="pb-2">Hello,</p>
           {RESULT.note.map((sentence, index) => (
-            <Sentence key={sentence.text} group="note" sentence={sentence} open={index === 0} />
+            <Sentence key={sentence.text} group="note" sentence={sentence} open={index === 1} />
           ))}
           <p className="pt-3">
             Best,

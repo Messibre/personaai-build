@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, useRef, useState, type FormEvent } from "react"
+import { useEffect, useId, useRef, useState, type FormEvent } from "react"
 import { Notice } from "@/components/site/notice"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -24,7 +24,13 @@ export function ReportForm({ page }: { page: string }) {
   const id = useId()
   const form = useRef<HTMLFormElement>(null)
   const [state, setState] = useState<State>({ step: "writing" })
+  const sent = useRef<HTMLDivElement>(null)
   const [missing, setMissing] = useState<Missing>(null)
+
+  // The form is gone after sending, so the focus moves to the text that took its place.
+  useEffect(() => {
+    if (state.step === "sent") sent.current?.focus()
+  }, [state.step])
 
   // The fields keep their own text, so a failed request or a slow start can never clear them.
   async function send(event: FormEvent<HTMLFormElement>) {
@@ -55,9 +61,11 @@ export function ReportForm({ page }: { page: string }) {
 
   if (state.step === "sent") {
     return (
-      <Notice live title="Your report was sent">
-        <p>The owner of this site will look at it. We cannot answer you, because we did not ask who you are.</p>
-      </Notice>
+      <div ref={sent} tabIndex={-1} className="max-w-xl">
+        <Notice title="Your report was sent">
+          <p>The owner of this site can read it now. We cannot answer you, because we did not ask who you are.</p>
+        </Notice>
+      </div>
     )
   }
 

@@ -45,4 +45,7 @@
   .sheet:has(.sentence:hover) .sentence[open]:not(:hover) .fact {
     visibility: hidden;
   }
+  .sheet:has(.sentence:hover) .sentence[open]:not(:hover) > summary {
+    background: none;
+  }
 }
