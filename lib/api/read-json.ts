@@ -5,32 +5,44 @@ export type JsonBodyResult =
   | { ok: false; response: Response }
 
 /**
- * Reads a JSON request body with a size cap. Rejects oversized payloads (413)
- * and malformed JSON (400) with a ready-to-return response so routes can
- * bail out uniformly instead of surfacing parser errors as 500s.
+ * Reads a request body and stops as soon as it is over the limit, so a huge upload never sits in memory.
+ * Content-Length may be missing or false, so it can only make us refuse earlier. Null means "too large".
  */
-export async function readJsonBody(
-  request: Request,
-  maxBytes: number = DEFAULT_MAX_BODY_BYTES,
-): Promise<JsonBodyResult> {
-  const tooLarge = () => ({
-    ok: false as const,
-    response: Response.json({ error: "Payload too large" }, { status: 413 }),
-  })
-
-  const declaredLength = Number(request.headers.get("content-length"))
-  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) return tooLarge()
-
-  const raw = await request.text()
-  if (Buffer.byteLength(raw, "utf-8") > maxBytes) return tooLarge()
-
-  try {
-    return { ok: true, data: JSON.parse(raw) }
-  } catch {
-    return {
-      ok: false,
-      response: Response.json({ error: "Invalid JSON" }, { status: 400 }),
+export async function readLimitedBody(request: Request, maxBytes: number): Promise<Uint8Array<ArrayBuffer> | null> {
+  if (Number(request.headers.get("content-length")) > maxBytes) return null
+  if (request.body === null) return new Uint8Array()
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    total += part.value.byteLength
+    if (total > maxBytes) {
+      await reader.cancel()
+      return null
     }
+    chunks.push(part.value)
+  }
+  const body = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    body.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return body
+}
+
+function refuse(status: number, error: string, code: string): JsonBodyResult {
+  return { ok: false, response: Response.json({ error, code }, { status, headers: { "Cache-Control": "no-store" } }) }
+}
+
+/** Reads a JSON body with a size cap. On a problem it returns the answer to send: 413 or 400. */
+export async function readJsonBody(request: Request, maxBytes: number = DEFAULT_MAX_BODY_BYTES): Promise<JsonBodyResult> {
+  const body = await readLimitedBody(request, maxBytes)
+  if (!body) return refuse(413, "Payload too large", "too_large")
+  try {
+    return { ok: true, data: JSON.parse(new TextDecoder().decode(body)) }
+  } catch {
+    return refuse(400, "Invalid JSON", "invalid_body")
   }
 }
 
