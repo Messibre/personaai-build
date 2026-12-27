@@ -104,7 +104,11 @@ export function runBoundaryChecks(rootDir = ROOT_DIR) {
         arg.includes("generativelanguage.googleapis.com") ||
         arg.includes("notion.so/api");
 
-      if (isInternalApiCall || isKnownFixedProvider) {
+      // The one place that opens a page we published. It checks the host against *.vercel.app first.
+      const isPublishedPageCheck =
+        relPath === path.normalize("lib/publish/vercel.ts") && arg === "pageAddress, init";
+
+      if (isInternalApiCall || isKnownFixedProvider || isPublishedPageCheck) {
         continue;
       }
 
