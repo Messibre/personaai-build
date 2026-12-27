@@ -1,9 +1,6 @@
 import skillsData from "@/lib/job-match/skills.json"
-import { deterministicAnalysis, matchesFor } from "@/lib/job-match/analyzer"
+import { matchesFor } from "@/lib/job-match/skill-match"
 import type { Requirement } from "@/lib/schemas/job"
-
-// Re-exported, not copied: one set of word-boundary rules for posting analysis and evidence matching.
-export { deterministicAnalysis, matchesFor }
 
 export type TaxonomySkill = (typeof skillsData)[number]
 

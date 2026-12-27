@@ -1,0 +1,66 @@
+/*
+ * The resume as real text of this page. It is only there for the printer: a sandboxed preview cannot be
+ * printed, and a picture of it could not be read by the software that employers use.
+ */
+.sheet {
+  display: none;
+}
+
+@media print {
+  body:has(> .sheet) > *:not(.sheet) {
+    display: none !important;
+  }
+  body:has(> .sheet) {
+    background: #fff;
+    color: #000;
+  }
+  .sheet {
+    display: block;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.4;
+    color: #000;
+    text-align: start;
+  }
+  .sheet h1 {
+    margin: 0 0 3pt;
+    font-family: inherit;
+    font-size: 21pt;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+  .sheet h2 {
+    margin: 13pt 0 4pt;
+    border-block-end: 1px solid #000;
+    font-family: inherit;
+    font-size: 11pt;
+    font-weight: 700;
+    break-after: avoid;
+  }
+  .sheet h3 {
+    font-family: inherit;
+    font-size: 10.5pt;
+    font-weight: 700;
+    break-after: avoid;
+  }
+  .sheet ul {
+    margin: 2pt 0 0;
+    padding-inline-start: 13pt;
+    list-style: disc;
+  }
+  .sheet li {
+    margin: 1.5pt 0;
+    break-inside: avoid;
+  }
+  .sheet a {
+    color: inherit;
+  }
+  .item {
+    margin-block-end: 7pt;
+    break-inside: avoid;
+  }
+}
+
+@page {
+  margin: 0.65in;
+}

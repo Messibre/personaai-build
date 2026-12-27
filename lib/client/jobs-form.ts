@@ -1,7 +1,6 @@
-import type { GenerateRequest, UnconfirmedCounts } from "@/lib/applications/requests"
+import type { GenerateRequest } from "@/lib/applications/requests"
 import type { ColorScheme, TemplateStyle } from "@/lib/types"
 import type { JobProfile, ProjectPick } from "@/lib/schemas/job"
-import type { Gap } from "@/lib/schemas/tailor"
 import type { ContentSelection, TailoringPreferences } from "@/lib/schemas/tailoring-preferences"
 import type { Vault } from "@/lib/schemas/vault"
 import { MAX_PICKS } from "@/lib/tailor/limits"
@@ -13,9 +12,7 @@ import { usableVault } from "@/lib/vault/usable"
 
 export interface Analysis {
   job: JobProfile
-  gaps: Gap[]
   picks: ProjectPick[]
-  unconfirmed: UnconfirmedCounts
 }
 
 export interface JobChoices {
@@ -109,14 +106,13 @@ export function choiceProblem(vault: Vault, choices: JobChoices): string | null 
 
 function requestBody(form: JobForm, matchesOf: (projectId: string) => string[]): Omit<GenerateRequest, "requestId"> | null {
   if (!form.analysis || !form.choices) return null
-  const { picks, job, gaps } = form.analysis
+  const { picks, job } = form.analysis
   const { projectIds, selection, template, colorScheme } = form.choices
   const company = form.company.trim()
   return {
     postingText: form.postingText,
     ...(company ? { company } : {}),
     job,
-    gaps,
     picks: projectIds.map((projectId) => picks.find((pick) => pick.projectId === projectId) ?? { projectId, matchedRequirementIds: matchesOf(projectId), score: 0 }),
     selection,
     template,

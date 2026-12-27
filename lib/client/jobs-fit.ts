@@ -1,7 +1,5 @@
 import { adjacentSkillIds, buildEvidence, evidenceCovers, getSkill, requirementSkillId } from "@/lib/job/skills"
 import type { JobProfile, Requirement } from "@/lib/schemas/job"
-import type { Gap } from "@/lib/schemas/tailor"
-import type { UnconfirmedCounts } from "@/lib/applications/requests"
 import type { FactSource, Vault } from "@/lib/schemas/vault"
 import { usableVault } from "@/lib/vault/usable"
 
@@ -41,10 +39,12 @@ export interface FitLine {
   close: string[]
 }
 
-/** The job's requirements, required ones first, each with the user's own fact or with none. */
-export function fitLines(job: JobProfile, gaps: readonly Gap[], vault: Vault): FitLine[] {
+/**
+ * The job's requirements, required ones first, each with the user's own fact or with none. Worked out from
+ * the open vault with the server's own rules, so it is right again as soon as the user confirms more.
+ */
+export function fitLines(job: JobProfile, vault: Vault): FitLine[] {
   const usable = usableVault(vault)
-  const missing = new Set(gaps.map((gap) => gap.requirementId))
   const candidates = [
     ...factIndex(vault).values(),
     ...usable.skills.map((skill) => ({ id: `skill:${skill.name}`, text: skill.name, source: "In your skills" })),
@@ -53,7 +53,7 @@ export function fitLines(job: JobProfile, gaps: readonly Gap[], vault: Vault): F
   const used = new Set<string>()
 
   const line = (requirement: Requirement): FitLine => {
-    const covering = missing.has(requirement.id) ? [] : candidates.filter((item) => evidenceCovers(requirement, item.evidence))
+    const covering = candidates.filter((item) => evidenceCovers(requirement, item.evidence))
     // A fact not shown yet says more than the same one again.
     const best = covering.find((item) => !used.has(item.id)) ?? covering[0]
     if (best) used.add(best.id)
@@ -75,19 +75,4 @@ export function matchesOfProject(job: JobProfile, vault: Vault, projectId: strin
 
 export function listWords(words: readonly string[]): string {
   return new Intl.ListFormat("en", { type: "conjunction" }).format(words)
-}
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
-
-/** "3 facts and 1 past job", or null when there is nothing left to look at. */
-export function unconfirmedText(counts: UnconfirmedCounts): string | null {
-  const parts = [
-    counts.name ? "your name" : "",
-    counts.facts ? plural(counts.facts, "fact", "facts") : "",
-    counts.experience ? plural(counts.experience, "past job", "past jobs") : "",
-    counts.education ? plural(counts.education, "school or course", "schools or courses") : "",
-    counts.skills ? plural(counts.skills, "skill", "skills") : "",
-    counts.projectDetails ? `the tools of ${plural(counts.projectDetails, "project", "projects")}` : "",
-  ].filter(Boolean)
-  return parts.length > 0 ? listWords(parts) : null
 }

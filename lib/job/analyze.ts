@@ -1,7 +1,8 @@
 import type { LLMClient } from "@/lib/llm/types"
 import { jobProfileSchema, type JobProfile, type Requirement } from "@/lib/schemas/job"
 import type { AnalyzeJobResult } from "@/lib/tailor/ports"
-import { deterministicAnalysis, REQUIREMENT_ID_PREFIX } from "./skills"
+import { deterministicAnalysis } from "@/lib/job-match/analyzer"
+import { REQUIREMENT_ID_PREFIX } from "./skills"
 
 export const MIN_REQUIREMENTS = 2
 

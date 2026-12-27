@@ -1,10 +1,8 @@
-import skills from "./skills.json"
 import { callGemini } from "../gemini"
 import { aiDisabledReason } from "./ai/config"
+import { matchesFor } from "./skill-match"
 import type { JobAnalysis, JobRequirement, JobRoleType } from "./types"
 import { z } from "zod"
-
-type Skill = (typeof skills)[number]
 
 const REQUIRED = /^(requirements?|qualifications?|what you(?:'ll)? need|must[- ]have|who you are|minimum)/i
 const PREFERRED = /^(nice[- ]to[- ]have|preferred|bonus|plus|a plus|ideally|bonus points)/i
@@ -17,16 +15,6 @@ function clean(text: string): string {
 
 function sentenceLines(text: string): string[] {
   return text.split(/\n|(?<=[.!?])\s+/).map((line) => line.replace(/^[-*]\s*/, "").trim()).filter(Boolean)
-}
-
-export function matchesFor(line: string): Skill[] {
-  const source = line.toLowerCase()
-  return skills.filter((skill) => skill.aliases.some((alias) => {
-    const value = alias.toLowerCase()
-    if (value.length < 3 && !["go", "c++", "c#"].includes(value)) return false
-    const pattern = new RegExp(`(?<![a-z0-9+#.])${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9+#])`, "i")
-    return pattern.test(source) && (value !== "go" || /\b(golang|programming|language|experience)\b/i.test(source))
-  }))
 }
 
 function roleType(text: string, title: string): { roleType: JobRoleType; margin: number } {
