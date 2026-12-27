@@ -1,0 +1,48 @@
+/*
+ * Each sentence is a <details>, so a tap, a click, Enter or Space shows its fact without JavaScript.
+ * On a wide screen the fact sits in the margin, and pointing at a sentence is enough.
+ */
+.sentence > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.sentence > summary::-webkit-details-marker {
+  display: none;
+}
+.sentence[open] > summary,
+.sentence > summary:hover {
+  background: var(--supported-soft);
+}
+
+@media (min-width: 64rem) {
+  .sentence {
+    position: relative;
+  }
+  .fact {
+    position: absolute;
+    inset-block-start: 0.5rem;
+    inset-inline-start: calc(100% + 4rem);
+    inline-size: 19rem;
+    z-index: 1;
+  }
+  /* The line runs across, from the sentence to the margin. */
+  .fact::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 0.75rem;
+    inset-inline-start: -3.5rem;
+    inline-size: 2.875rem;
+    border-block-start: 2px solid var(--supported);
+  }
+}
+
+@media (min-width: 64rem) and (hover: hover) {
+  .sentence:not([open]):hover::details-content {
+    content-visibility: visible;
+    block-size: auto;
+  }
+  /* One fact in the margin at a time. The one under the pointer wins. */
+  .sheet:has(.sentence:hover) .sentence[open]:not(:hover) .fact {
+    visibility: hidden;
+  }
+}

@@ -1,0 +1,113 @@
+/* The final state is the plain state. Motion is added only for people who did not turn it off. */
+.sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 64rem) minmax(0, 1fr);
+}
+
+.under,
+.strike {
+  background-repeat: no-repeat;
+  padding-block-end: 0.1em;
+}
+
+/* A drawn line, not a text-decoration, because only a background can grow along the words. */
+.under {
+  background-image: linear-gradient(var(--supported), var(--supported));
+  background-position: 0 100%;
+  background-size: 100% 3px;
+}
+
+.strike {
+  background-image: linear-gradient(var(--destructive), var(--destructive));
+  background-position: 0 54%;
+  background-size: 100% 2px;
+  text-decoration: none;
+}
+
+.line {
+  position: relative;
+  margin-inline-start: 0.25rem;
+  padding-inline-start: 2.25rem;
+  padding-block-start: 1.375rem;
+}
+
+.line::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0.25rem;
+  inset-inline-start: 0;
+  inline-size: 1.75rem;
+  block-size: 2rem;
+  border-inline-start: 3px solid var(--supported);
+  border-block-end: 3px solid var(--supported);
+  border-end-start-radius: 0.625rem;
+}
+
+@media (min-width: 48rem) {
+  .line {
+    padding-inline-start: 4rem;
+    padding-block-start: 2rem;
+  }
+  .line::before {
+    inline-size: 3.25rem;
+    block-size: 2.625rem;
+  }
+}
+
+/* High contrast mode drops background colours, so say it with text-decoration there. */
+@media (forced-colors: active) {
+  .under {
+    text-decoration: underline;
+  }
+  .strike {
+    text-decoration: line-through;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .under {
+    animation: draw-under 0.8s 0.4s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+  }
+  .line::before {
+    animation: draw-line 0.7s 1.15s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+  }
+  .fact {
+    animation: arrive 0.4s 1.7s ease-out backwards;
+  }
+  .strike {
+    animation: draw-strike 0.5s 2.6s cubic-bezier(0.5, 0, 0.3, 1) backwards;
+  }
+  .reason {
+    animation: arrive 0.4s 3.05s ease-out backwards;
+  }
+}
+
+@keyframes draw-under {
+  from {
+    background-size: 0 3px;
+  }
+}
+
+@keyframes draw-strike {
+  from {
+    background-size: 0 2px;
+  }
+}
+
+@keyframes draw-line {
+  from {
+    clip-path: inset(0 calc(100% - 3px) 100% 0);
+  }
+  60% {
+    clip-path: inset(0 calc(100% - 3px) 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}

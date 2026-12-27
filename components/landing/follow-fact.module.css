@@ -1,0 +1,33 @@
+/* One line runs down past every stop, and turns towards each of them. */
+.path {
+  position: relative;
+}
+
+.stop {
+  position: relative;
+  padding-inline-start: 2.5rem;
+}
+.stop::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-inline-start: 2px solid var(--supported);
+}
+.stop::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 1.75rem;
+  block-size: 0.95rem;
+  border-inline-start: 2px solid var(--supported);
+  border-block-end: 2px solid var(--supported);
+  border-end-start-radius: 0.5rem;
+}
+.stop:last-child::before {
+  display: none;
+}
+.stop:last-child {
+  padding-block-end: 0;
+}
