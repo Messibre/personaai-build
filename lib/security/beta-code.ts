@@ -1,4 +1,4 @@
-export const BETA_CODE_HEADER = "x-beta-code"
+export const BETA_CODE_HEADER = "x-access-code"
 
 const STORAGE_KEY = "personaai.betaCode"
 

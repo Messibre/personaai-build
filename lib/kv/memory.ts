@@ -16,7 +16,11 @@ export class MemoryKV implements KV {
   protected readonly entries = new Map<string, Entry>()
   protected readonly sets = new Map<string, Set<string>>()
 
-  constructor(private readonly now: () => number = Date.now) {}
+  /** With `maxKeys`, the oldest keys are forgotten first, so memory cannot grow without end. */
+  constructor(
+    private readonly now: () => number = Date.now,
+    private readonly maxKeys = Infinity,
+  ) {}
 
   private live(key: string): Entry | undefined {
     const entry = this.entries.get(key)
@@ -29,6 +33,12 @@ export class MemoryKV implements KV {
 
   private put(key: string, value: string, ttlSeconds?: number): void {
     this.entries.set(key, { value, ...(ttlSeconds ? { expiresAt: this.now() + ttlSeconds * 1000 } : {}) })
+    if (this.entries.size <= this.maxKeys) return
+    for (const old of [...this.entries.keys()]) this.live(old)
+    for (const old of this.entries.keys()) {
+      if (this.entries.size <= this.maxKeys) break
+      this.entries.delete(old)
+    }
   }
 
   async get(key: string) {
