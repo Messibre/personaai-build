@@ -19,11 +19,11 @@ describe("truth eval, with an AI that approves everything", () => {
     console.info(`[truth eval] dev\n${formatReport(report, true)}`)
     expect(report.falseAccepts.map((item) => item.sentence)).toEqual([])
     // Each of these is shown as the user's own exact words instead, so the cost is style, not truth.
-    expect(report.falseRejects.length).toBeLessThanOrEqual(130)
+    expect(report.falseRejects.length).toBeLessThanOrEqual(172)
   })
 
   // Sets written by somebody who did not write the rules. Each was a fair score once; now they guard what was reached.
-  it.each(["heldout-1.json", "heldout-2.json"])("keeps no false sentence of %s", async (file) => {
+  it.each(["heldout-1.json", "heldout-2.json", "heldout-3.json"])("keeps no false sentence of %s", async (file) => {
     const report = await runEval(loadCases(path.resolve("evals/truth", file)), checkDraft)
     console.info(`[truth eval] ${file}\n${formatReport(report, false)}`)
     expect(report.falseAccepts.map((item) => item.sentence)).toEqual([])

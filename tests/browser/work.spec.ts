@@ -211,6 +211,13 @@ test("keyboard: a review can be done without a mouse, and focus is never lost", 
     if (key === "Escape" && (await page.getByRole("button", { name: "Cancel" }).isVisible())) await page.getByRole("button", { name: "Cancel" }).press("Enter")
     await expect.poll(() => page.evaluate(() => document.activeElement !== null && document.activeElement !== document.body), { message: `focus after ${key}` }).toBe(true)
   }
+  // Undo moves the focus to the question a moment later. It is there already from the undo before, so only time helps here.
+  await page.waitForTimeout(200)
+  await expect(page.locator("main h1")).toBeFocused()
   await page.keyboard.press("Tab")
-  expect(await page.evaluate(() => getComputedStyle(document.activeElement ?? document.body).outlineStyle + getComputedStyle(document.activeElement ?? document.body).boxShadow)).not.toBe("nonenone")
+  const ring = () => page.evaluate(() => {
+    const { outlineStyle, boxShadow } = getComputedStyle(document.activeElement ?? document.body)
+    return document.activeElement?.tagName === "BUTTON" && (outlineStyle !== "none" || boxShadow !== "none")
+  })
+  await expect.poll(ring, { message: "the focused button has a visible ring" }).toBe(true)
 })

@@ -56,7 +56,7 @@ export const HERO = {
 
 /** Shorter, because a preview image in a chat is small. */
 export const SHARED = {
-  sentence: { text: "I built a canvas editor.", factId: "fact_dos-metric", state: "ai" },
+  sentence: { text: "I mentored eight senior engineers.", factId: "fact_dos-mentor", state: "ai" },
   removed: { text: "I led a team of twelve.", factId: "fact_dos-mentor", reason: "unsupported", why: "No fact says this." },
 } as const satisfies { sentence: SampleSentence; removed: SampleRemoved }
 

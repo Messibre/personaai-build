@@ -163,7 +163,7 @@ export async function generateStage(
   }
 
   await onChecking()
-  const checked = await runCheck(deps, rewritten, input.vault, deps.llm, { jobTitle: input.job.title, onUnavailable: "use_exact_fact", replaceRejected: true })
+  const checked = await runCheck(deps, rewritten, input.vault, deps.llm, { onUnavailable: "use_exact_fact", replaceRejected: true })
   if (!checked) return fail("check_failed", "The fact check could not finish, so nothing was made. Please try again.")
 
   const draft: Draft = { ...checked.clean, projects: checked.clean.projects.filter((project) => project.sentences.length > 0) }

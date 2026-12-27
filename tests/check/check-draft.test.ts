@@ -166,25 +166,23 @@ describe("checkDraft, with an AI that approves everything", () => {
 })
 
 describe("tagline", () => {
-  const check = (tagline: string, llm: LLMClient | undefined, jobTitle?: string) =>
-    checkDraft({ ...empty(), tagline }, vault(), llm, { jobTitle })
+  const check = (tagline: string, llm: LLMClient | undefined) => checkDraft({ ...empty(), tagline }, vault(), llm)
 
   it("may name the person, a confirmed job and confirmed work", async () => {
     const tagline = "Alex Chen, Staff Frontend Engineer working in React"
     expect((await check(tagline, approvesEverything)).states).toEqual({ tagline: "ai" })
   })
 
-  it("may use the wanted job title as a label, not as a past job", async () => {
-    expect((await check("Alex Chen, UX Engineer", approvesEverything, "UX Engineer at Google")).clean.tagline).not.toBe("")
-    for (const lie of ["UX Engineer at Google", "UX Engineer at DesignOS", "Alex Chen was a UX Engineer"]) {
-      expect((await check(lie, approvesEverything, "UX Engineer at Google")).clean.tagline).toBe("")
+  it("never uses the wanted job: under a name it reads as the job the person has", async () => {
+    for (const lie of ["Alex Chen, UX Engineer", "UX Engineer", "UX Engineer at Google", "UX Engineer at DesignOS", "Alex Chen was a UX Engineer"]) {
+      expect((await check(lie, approvesEverything)).clean.tagline, lie).toBe("")
     }
   })
 
   it("goes through the AI check, and is dropped when that says no or cannot run", async () => {
-    const tagline = "Alex Chen, UX Engineer"
-    expect((await check(tagline, judge({ index: 0, supported: false }), "UX Engineer")).removed[0].reason).toBe("ai_rejected")
-    const offline = await check(tagline, undefined, "UX Engineer")
+    const tagline = "Alex Chen, Staff Frontend Engineer"
+    expect((await check(tagline, judge({ index: 0, supported: false }))).removed[0].reason).toBe("ai_rejected")
+    const offline = await check(tagline, undefined)
     expect(offline.clean.tagline).toBe("")
     expect(offline.removed[0].reason).toBe("ai_unavailable")
   })

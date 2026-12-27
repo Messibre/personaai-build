@@ -12,6 +12,7 @@ import { Field } from "@/components/vault/field"
 import { useFocusTitle } from "@/components/vault/use-focus-title"
 import { Button } from "@/components/ui/button"
 import { holdLink, nextPage, secretFrom, takeSecretFromAddress } from "@/lib/client/link"
+import { forgetTypedText } from "@/lib/client/typed-text"
 import { asFailure, request, type RequestFailure } from "@/lib/client/request"
 import { useHeldLink } from "@/lib/client/use-held-link"
 import { useVault } from "@/lib/client/use-vault"
@@ -45,11 +46,14 @@ export function OpenLink() {
       try {
         const { legacy } = await request<{ legacy: boolean }>("/api/session", { method: "POST", body: { secret, replace } })
         // The tab may still show other work. Forget it before the new one is loaded.
+        const before = session.snapshot()
         session.close()
         holdLink(null)
         await session.load()
         const now = session.snapshot()
         if (now.status === "failed") throw now.failure
+        // Text from before could be somebody else's, and would end up in this work.
+        if (before.status !== "open" || now.status !== "open" || before.vault.id !== now.vault.id) forgetTypedText()
         if (legacy) setStep({ name: "old_link" })
         else router.replace(next)
       } catch (error) {

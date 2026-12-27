@@ -86,7 +86,7 @@ describe("J2: GitHub user imports repos, answers questions and tailors twice", (
       questions: () =>
         JSON.stringify({
           answers: [
-            { questionId: "hard", status: "drafted", text: "Keyword search missed synonyms, so ranking moved to pgvector embeddings.", evidence: HARD_EVIDENCE },
+            { questionId: "hard", status: "drafted", text: "Keyword search missed synonyms, so ranking moved to pgvector embeddings for retrieval.", evidence: HARD_EVIDENCE },
             { questionId: "decided", status: "drafted", text: "Chose Kafka to stream events to the dashboard.", evidence: "We picked Kafka for streaming." },
             { questionId: "happened", status: "needs_user", followUp: "Who used it?" },
           ],
@@ -121,7 +121,7 @@ describe("J2: GitHub user imports repos, answers questions and tailors twice", (
     expect(JSON.stringify(drafts)).not.toContain("Kafka")
 
     // Confirm one unedited (with evidence) and one edited answer, plus the description fact.
-    vault = confirmAnswer(vault, lead.id, "hard", { text: "Keyword search missed synonyms, so ranking moved to pgvector embeddings.", edited: false, evidence: HARD_EVIDENCE })
+    vault = confirmAnswer(vault, lead.id, "hard", { text: "Keyword search missed synonyms, so ranking moved to pgvector embeddings for retrieval.", edited: false, evidence: HARD_EVIDENCE })
     vault = confirmAnswer(vault, lead.id, "decided", { text: "Kept every chart operable by keyboard and announced updates to screen readers.", edited: true })
     const descriptionFact = vault.projects.find((p) => p.id === lead.id)!.facts.find((f) => f.kind === "built" && f.source === "github")!
     const confirmed = confirmFact(vault, descriptionFact.id)

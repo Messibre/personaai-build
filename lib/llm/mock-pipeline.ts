@@ -24,7 +24,7 @@ interface PipelineContext {
   person: { name: string }
   job: { title: string }
   projects: { projectId: string; leadFactId?: string; facts: ContextFact[] }[]
-  experience: { facts: ContextFact[] }[]
+  experience: { title?: string; facts: ContextFact[] }[]
 }
 
 function sentence(fact: ContextFact) {
@@ -45,7 +45,7 @@ function answerRewrite(prompt: string): string {
   const experienceFacts = context.experience.flatMap((entry) => entry.facts)
   const opening = experienceFacts[0] ? sentence(experienceFacts[0]) : projects[0]?.sentences[0]
   return JSON.stringify({
-    tagline: `${context.person.name}, ${context.job.title}`,
+    tagline: context.experience[0]?.title ?? context.person.name,
     about: opening ? [opening] : [],
     projects,
     resumeBullets: experienceFacts.slice(0, 8).map(sentence),

@@ -59,7 +59,7 @@ export async function editText(
   const candidate: DraftText = { ...target, text, factIds: isTagline ? [] : [...new Set(edit.factIds)] }
   const probe = draftFromTexts([candidate])
   const vault = outputVault(stored.vault, record.selection)
-  const checked = await runCheck(deps, probe, vault, deps.llm, { jobTitle: record.job.title, onUnavailable: "mark" })
+  const checked = await runCheck(deps, probe, vault, deps.llm, { onUnavailable: "mark" })
   if (!checked) return CHECK_DOWN
 
   const [kept] = draftTexts(checked.clean)
@@ -82,7 +82,7 @@ export async function editText(
 /** Runs the full check again on the text as it is. Text that fails moves to `removed`. */
 export async function recheck({ record, stored, deps }: CheckContext): Promise<Failure | { ok: true; record: ApplicationRecord }> {
   const vault = outputVault(stored.vault, record.selection)
-  const checked = await runCheck(deps, record.draft, vault, deps.llm, { jobTitle: record.job.title, onUnavailable: "mark" })
+  const checked = await runCheck(deps, record.draft, vault, deps.llm, { onUnavailable: "mark" })
   // An AI check that did not run must not turn text that passed before into "not checked".
   if (!checked || Object.values(checked.states).includes("not_checked")) return CHECK_DOWN
 

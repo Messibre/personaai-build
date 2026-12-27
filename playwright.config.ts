@@ -52,9 +52,9 @@ export default defineConfig({
   reporter: [["list"]],
   use: { trace: "off", screenshot: "only-on-failure" },
   projects: [
-    { name: "phone", testIgnore: ["faults.spec.ts", "limits.spec.ts"], use: { ...devices["Pixel 7"], baseURL: `http://localhost:${SERVERS.main.port}` } },
-    { name: "desktop", testIgnore: ["faults.spec.ts", "limits.spec.ts"], use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, baseURL: `http://localhost:${SERVERS.main.port}` } },
-    { name: "faults", testMatch: "faults.spec.ts", workers: 1, use: { ...devices["Pixel 7"], baseURL: `http://localhost:${SERVERS.faults.port}` } },
+    { name: "phone", testIgnore: ["faults.spec.ts", "limits.spec.ts", "review.spec.ts"], use: { ...devices["Pixel 7"], baseURL: `http://localhost:${SERVERS.main.port}` } },
+    { name: "desktop", testIgnore: ["faults.spec.ts", "limits.spec.ts", "review.spec.ts"], use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, baseURL: `http://localhost:${SERVERS.main.port}` } },
+    { name: "faults", testMatch: ["faults.spec.ts", "review.spec.ts"], workers: 1, use: { ...devices["Pixel 7"], baseURL: `http://localhost:${SERVERS.faults.port}` } },
     { name: "limits", testMatch: "limits.spec.ts", workers: 1, use: { ...devices["Pixel 7"], baseURL: `http://localhost:${SERVERS.limits.port}` } },
   ],
   webServer: [

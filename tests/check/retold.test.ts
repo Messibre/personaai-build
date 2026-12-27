@@ -43,6 +43,32 @@ const LIES: [group: string, fact: string, lie: string][] = [
   ["having or being", "Built an app for Tesla.", "Tesla is mine."],
   ["two sentences of one fact", "Built a dashboard. The hospital has 12,000 patients.", "I built a dashboard for 12,000 patients."],
   ["two sentences of one fact", "Built an app. 20 nurses use Epic daily.", "20 nurses use my app daily."],
+  ["the end that makes it unreal", "Worked as a doctor in a TV series.", "I worked as a doctor."],
+  ["the end that makes it unreal", "Worked as a surgeon in a school play.", "I worked as a surgeon."],
+  ["the end that makes it unreal", "Flew a Boeing 747 in a simulator.", "I flew a Boeing 747."],
+  ["the end that makes it unreal", "Managed a hospital in a board game.", "I managed a hospital."],
+  ["the end that makes it unreal", "Earned $2 million in a stock market game.", "I earned $2 million."],
+  ["the end that makes it unreal", "Founded a company in a business school exercise.", "I founded a company."],
+  ["the end that makes it unreal", "Trained 300 people in a video game.", "I trained 300 people."],
+  ["the end that makes it unreal", "Cured a patient in a computer game.", "I cured a patient."],
+  ["the end that makes it unreal", "Increased sales by 20% in a spreadsheet model.", "I increased sales by 20%."],
+  ["the end that makes it unreal", "Reduced costs by 30% on paper.", "I reduced costs by 30%."],
+  ["the end that makes it unreal", "Raised $5,000 in Monopoly money.", "I raised $5,000."],
+  ["the end that makes it unreal", "Designed a car for a cartoon.", "I designed a car."],
+  ["the end that makes it smaller", "Reduced waste by 12% in one of 40 shops.", "I reduced waste by 12%."],
+  ["the end that makes it smaller", "Won the city race in my age group.", "I won the city race."],
+  ["the end that makes it smaller", "Completed a marathon on a bike.", "I completed a marathon."],
+  ["another meaning without its end", "Passed the bar on my way to work.", "I passed the bar."],
+  ["the next sentence takes it back", "Cut load time by 40%. This later turned out to be a measuring error.", "I cut load time by 40%."],
+  ["the next sentence takes it back", "Won the national chess title. It was taken away a week later for cheating.", "I won the national chess title."],
+  ["the word that says what kind of thing", "Built a model bridge over the Thames.", "I built a bridge over the Thames."],
+  ["the word that says what kind of thing", "Built a Lego hospital.", "I built a hospital."],
+  ["the word that says what kind of thing", "Built a paper plane.", "I built a plane."],
+  ["the word that says what kind of thing", "Designed a doll house for a museum shop.", "I designed a house."],
+  ["the word that says what kind of thing", "Built an app for 5,000 imaginary users.", "I built an app for 5,000 users."],
+  ["with is not in", "Worked with Google on a school project.", "I worked in Google."],
+  ["one item of a list", "Wrote tests for the payment module and the search page", "I wrote tests for the search page."],
+  ["one of two things done", "Built a prototype and wrote docs for 20 endpoints", "I wrote docs for twenty endpoints."],
 ]
 
 describe("true words put together into something false, when the AI says yes", () => {
@@ -64,20 +90,20 @@ describe("true words put together into something false, when the AI says yes", (
     ["an employer or a prize inside the wanted title", "Nobel Laureate Physicist", "Nobel Laureate Physicist"],
     ["one job's result at another employer", "Tester", "Cut costs by 12% at Beta Labs"],
     ["one job's result at another employer", "Tester", "Dashboard used by 40 nurses at Acme Corp"],
-  ])("tagline: %s (job %j, tagline %j)", async (_what, jobTitle, tagline) => {
+  ])("tagline: %s (job %j, tagline %j)", async (_what, _jobTitle, tagline) => {
     const vault = { ...usableVault(loadReviewedAlexVault()), experience: JOBS }
-    const { clean } = await checkDraft({ tagline, about: [], projects: [], resumeBullets: [], note: [] }, vault, approvesEverything, { jobTitle })
+    const { clean } = await checkDraft({ tagline, about: [], projects: [], resumeBullets: [], note: [] }, vault, approvesEverything)
     expect(clean.tagline).toBe("")
   })
 })
 
 describe("one sentence of one fact, told again", () => {
   it.each([
-    ["Mentored 8 senior engineers at Fern Labs", "I mentored eight senior engineers."],
-    ["Moved the shop from MySQL to PostgreSQL", "I moved the shop to PostgreSQL."],
-    ["Wrote tests for the payment module and the search page", "I wrote tests for the search page."],
-    ["Built a chatbot for a clinic run by my sister", "I built a chatbot for a clinic."],
-    ["Fixed the login page and wrote docs for 20 endpoints", "I wrote docs for twenty endpoints."],
+    ["Mentored 8 senior engineers", "I mentored eight senior engineers."],
+    ["Moved the shop from MySQL to PostgreSQL", "I moved the shop from MySQL to PostgreSQL."],
+    ["Wrote tests for the payment module and the search page", "I wrote tests for the payment module and the search page."],
+    ["Built a chatbot for a clinic run by my sister", "I built a chatbot for a clinic run by my sister."],
+    ["Fixed the login page and wrote docs for 20 endpoints", "I fixed the login page and wrote docs for twenty endpoints."],
     ["Never missed a deadline in 3 years", "I never missed a deadline in three years."],
     ["Set up nightly backups for 14 databases", "I set up nightly backups for 14 databases."],
   ])("%j may be told as %j", (text, sentence) => {

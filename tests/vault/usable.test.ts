@@ -94,7 +94,7 @@ const picks = [{ projectId: "p1", matchedRequirementIds: [], score: 1 }, { proje
 const draft: Draft = {
   tagline: "",
   about: [{ text: "Built a kite map with React", factIds: ["ok"] }],
-  projects: [{ projectId: "p1", sentences: [{ text: "I built a map with React", factIds: ["ok"] }] }],
+  projects: [{ projectId: "p1", sentences: [{ text: "I built a kite map with React", factIds: ["ok"] }] }],
   resumeBullets: [],
   note: [{ text: "Built a kite map with React", factIds: ["ok"] }],
 }
@@ -131,7 +131,7 @@ const PATHS: [string, Path][] = [
   }],
   ["the check prompt", async (vault) => {
     const { client, text } = recorder()
-    await checkDraft({ ...draft, tagline: "Map Engineer with React" }, vault, client, { jobTitle: "Map Engineer" })
+    await checkDraft({ ...draft, tagline: "I built a kite map using React" }, vault, client)
     return text()
   }],
   ["the resume page", (vault) => buildResumeHtml(resumeModel(vault))],

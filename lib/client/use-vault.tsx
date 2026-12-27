@@ -1,6 +1,7 @@
 "use client"
 
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useForgetWithOtherTabs } from "./typed-text"
 import { VaultSession, type VaultState } from "./vault-session"
 
 const VaultContext = createContext<VaultSession | null>(null)
@@ -8,6 +9,7 @@ const VaultContext = createContext<VaultSession | null>(null)
 /** One open vault for all private pages, so moving between them does not load it again. */
 export function VaultProvider({ children }: { children: ReactNode }) {
   const [session] = useState(() => new VaultSession())
+  useForgetWithOtherTabs()
   useEffect(() => {
     void session.load()
   }, [session])

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import type { ApplicationView } from "@/lib/applications/requests"
 import { loadJob } from "@/lib/client/jobs"
 import { useLoaded } from "@/lib/client/jobs-load"
-import { loadPages, pageFrom, PAGE_TEXT, previewPage, showsSamePage, watchPage, type PagePreview } from "@/lib/client/pages"
+import { loadPagesNow, pageFrom, PAGE_TEXT, previewPage, showsSamePage, watchPage, type PagePreview } from "@/lib/client/pages"
 import { asFailure, request, type RequestFailure } from "@/lib/client/request"
 import type { PublicInfo } from "@/lib/publish/public-info"
 import type { PageView } from "@/lib/schemas/page"
@@ -27,7 +27,7 @@ interface Review {
 async function loadReview(applicationId: string, signal: AbortSignal): Promise<Review> {
   const [job, { pages }, seen] = await Promise.all([
     loadJob(applicationId, signal),
-    loadPages(signal),
+    loadPagesNow(signal, applicationId),
     previewPage(applicationId, undefined, signal).then(
       (preview) => ({ preview, refused: null }),
       (error: unknown) => {

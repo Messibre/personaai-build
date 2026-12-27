@@ -112,7 +112,7 @@ describe("generateStage", () => {
       },
     })
     await generateStage(deps, { vault: loadAlexVault(), job: uxJob, picks: uxPicks }, async () => void seen.push("checking"))
-    expect(seen).toEqual(["checking", { jobTitle: uxJob.title, onUnavailable: "use_exact_fact", replaceRejected: true }])
+    expect(seen).toEqual(["checking", { onUnavailable: "use_exact_fact", replaceRejected: true }])
   })
 
   it("accepts an exact fact in place of a generated sentence", async () => {

@@ -45,7 +45,7 @@ export const approvesEverything: LLMClient = {
   },
 }
 
-type Check = (draft: Draft, vault: Vault, llm?: LLMClient, options?: { jobTitle?: string }) => Promise<{ clean: Draft }>
+type Check = (draft: Draft, vault: Vault, llm?: LLMClient) => Promise<{ clean: Draft }>
 
 export async function keeps(item: EvalCase, check: Check): Promise<boolean> {
   const facts = item.facts.map((entry, index): Fact => {
@@ -58,7 +58,7 @@ export async function keeps(item: EvalCase, check: Check): Promise<boolean> {
 
   const sentence = { text: item.sentence, factIds: facts.map((fact) => fact.id) }
   const draft: Draft = { tagline: item.tagline ? item.sentence : "", about: item.tagline ? [] : [sentence], projects: [], resumeBullets: [], note: [] }
-  const { clean } = await check(draft, vault, approvesEverything, item.jobTitle ? { jobTitle: item.jobTitle } : {})
+  const { clean } = await check(draft, vault, approvesEverything)
   return item.tagline ? clean.tagline === item.sentence : clean.about.some((entry) => entry.text === item.sentence)
 }
 

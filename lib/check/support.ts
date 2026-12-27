@@ -1,6 +1,6 @@
 import type { Removed } from "@/lib/schemas/tailor"
 import { matches, tellsTheFacts } from "./align"
-import { hasHiddenCharacters, markNames, numberSupported, plainText, sameAmount, tokenize, type NumberToken, type Token, type WordToken } from "./tokens"
+import { hasHiddenCharacters, markNames, numberSupported, sameAmount, tokenize, type NumberToken, type Token, type WordToken } from "./tokens"
 import {
   BUILD_KEY,
   CHANGE_VERBS,
@@ -13,7 +13,6 @@ import {
   ROLE_NOUNS,
   SHRINKING_PREFIXES,
   STRONG_VERBS,
-  TITLE_WORDS,
 } from "./words"
 
 export interface SupportFact {
@@ -29,8 +28,6 @@ export interface AllowedNames {
   projects?: readonly string[]
   /** The confirmed title and company of the one job that every cited fact belongs to. */
   role?: { title: string; company: string }
-  /** Tagline only. A label for the work wanted, never a job the person had. */
-  jobTitle?: string
 }
 
 export interface Problem {
@@ -495,21 +492,6 @@ function wronglyJoined(sentence: Clause, supports: ReadonlyMap<Placed, readonly 
   return null
 }
 
-/** Jobs, without the ones that are a rank ("chief", "founder", "professor"). */
-const LABEL_ROLES = new Set([...ROLE_NOUNS].filter((word) => !/^(?:c.o|chief|founder|cofounder|owner|head|vp|president|partner|expert|professor|author)$/.test(word)))
-const JOB_CLAIM = ["at", "as", "was", "were", "been", "had", "has", "have", "from", "by"]
-
-/**
- * The posting's title without the employer: "Staff Engineer at Acme" gives "Staff Engineer". The browser sends
- * the title, so it has to be made of plain words for a job. A company, a prize or a rank gives an empty label.
- */
-export function plainJobTitle(title: string): string {
-  const first = plainText(title).split(/\s+(?:at|@|for|with|in|-)\s+|[,|:(@]/i)[0].trim()
-  const words = first.replace(/\s+(?:I{1,3}|IV|V)$/, "").toLowerCase().split(/[\s/-]+/)
-  const known = words.length <= 6 && words.every((word) => TITLE_WORDS.has(word) || LABEL_ROLES.has(word))
-  return known && LABEL_ROLES.has(words.at(-1) ?? "") ? first : ""
-}
-
 function checkNamePlaces(clause: Clause, kinds: readonly string[]): Problem | null {
   for (let at = 0; at < clause.tokens.length; at += 1) {
     const token = clause.tokens[at]
@@ -517,10 +499,6 @@ function checkNamePlaces(clause: Clause, kinds: readonly string[]): Problem | nu
     const kind = kinds[token.index]
     const previous = clause.tokens[at - 1]
     if (isWord(previous, "at") && kind !== "company") return problem("changed_meaning", "at")
-    if (kind === "jobTitle") {
-      const claim = clause.tokens.find((entry) => isWord(entry, ...JOB_CLAIM))
-      if (claim) return problem("changed_meaning", claim.text)
-    }
   }
   return null
 }
@@ -535,12 +513,10 @@ function checkNamePlaces(clause: Clause, kinds: readonly string[]): Problem | nu
 export function findProblem(text: string, facts: readonly SupportFact[], names: AllowedNames = {}): Problem | null {
   if (hasHiddenCharacters(text)) return problem("unsupported", "hidden characters")
 
-  const jobTitle = names.jobTitle ? plainJobTitle(names.jobTitle) : ""
   const known: [string, string][] = [
     ...(names.person ? ([[names.person, "person"], [names.person.split(" ")[0], "person"]] as [string, string][]) : []),
     ...(names.projects ?? []).map((name): [string, string] => [name, "project"]),
     ...(names.role ? ([[names.role.title, "title"], [names.role.company, "company"]] as [string, string][]) : []),
-    ...(jobTitle ? ([[jobTitle, "jobTitle"]] as [string, string][]) : []),
   ]
   const factClauses: FactClause[] = facts.flatMap((fact) => splitClauses(tokenize(fact.text)).map((tokens) => ({ ...read(tokens), fact })))
   const factSymbols = new Set(facts.flatMap((fact) => tokenize(fact.text)).flatMap((token) => (token.type === "symbol" ? [token.text] : [])))

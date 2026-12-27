@@ -1,3 +1,4 @@
+import { dropForgotten } from "@/lib/client/typed-text"
 import type { GenerateRequest } from "@/lib/applications/requests"
 import type { ColorScheme, TemplateStyle } from "@/lib/types"
 import type { JobProfile, ProjectPick } from "@/lib/schemas/job"
@@ -40,6 +41,7 @@ const FORM_KEY = "personaai.new-job"
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">
 
 export function loadForm(vaultId: string, store: () => Store = () => window.sessionStorage): JobForm {
+  dropForgotten()
   try {
     const saved = JSON.parse(store().getItem(FORM_KEY) ?? "null") as JobForm | null
     if (saved?.vaultId === vaultId && typeof saved.postingText === "string") return { ...emptyForm(vaultId), ...saved }

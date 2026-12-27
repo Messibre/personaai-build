@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { LoadProblem, textLink, Waiting } from "@/components/jobs/parts"
 import { AppPage } from "@/components/site/app-page"
 import { Notice } from "@/components/site/notice"
@@ -9,7 +9,7 @@ import { OpenVault } from "@/components/site/open-vault"
 import { Button } from "@/components/ui/button"
 import { dateText } from "@/lib/client/jobs"
 import { useLoaded } from "@/lib/client/jobs-load"
-import { isGone, loadPages, pageFrom, PAGE_LABEL, PAGE_TEXT, readPage } from "@/lib/client/pages"
+import { isGone, loadPagesNow, pageFrom, PAGE_LABEL, PAGE_TEXT } from "@/lib/client/pages"
 import { asFailure, request } from "@/lib/client/request"
 import type { PageStatus, PageView } from "@/lib/schemas/page"
 import { cn } from "@/lib/utils"
@@ -24,9 +24,7 @@ export function PageList() {
 }
 
 function SavedPages() {
-  const { state, reload, update } = useLoaded(loadPages)
-  const pages = state.status === "ready" ? state.data.pages : null
-  const looked = useRef(new Set<string>())
+  const { state, reload, update } = useLoaded(loadPagesNow)
   const latest = useRef(state)
   latest.current = state
 
@@ -38,16 +36,7 @@ function SavedPages() {
     [update],
   )
 
-  // The list is what was true last time. A page on its way is looked at once, so this screen is not behind.
-  useEffect(() => {
-    for (const page of pages ?? []) {
-      if (looked.current.has(page.id) || (page.status !== "building" && page.status !== "unverified")) continue
-      looked.current.add(page.id)
-      readPage(page.id).then(change, () => undefined)
-    }
-  }, [pages, change])
-
-  if (state.status === "loading") return <Waiting>Loading your pages…</Waiting>
+  if (state.status === "loading") return <Waiting>Opening your pages to see if they are online…</Waiting>
   if (state.status === "failed") return <LoadProblem title="Your pages could not be loaded" failure={state.failure} onRetry={reload} />
   return <PageRows {...state.data} onChange={change} />
 }

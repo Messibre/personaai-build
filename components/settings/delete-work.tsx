@@ -13,8 +13,9 @@ export interface DeletedPage {
   removed: boolean
 }
 
+/** A failed update leaves the version before it online, and then the page has an address. */
 const PUBLIC: PageStatus[] = ["building", "live", "unverified", "remove_failed"]
-export const publicPages = (pages: PageView[]) => pages.filter((page) => PUBLIC.includes(page.status))
+export const publicPages = (pages: PageView[]) => pages.filter((page) => PUBLIC.includes(page.status) || (page.status === "failed" && page.url))
 
 /** Shows what is public first, then asks for the word "delete". */
 export function DeleteWork({ onDeleted, onCancel }: { onDeleted: (pages: DeletedPage[]) => void; onCancel: () => void }) {

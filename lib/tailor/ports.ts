@@ -8,8 +8,6 @@ import type { Vault } from "@/lib/schemas/vault"
 export type AnalyzeJobResult = { ok: true; data: JobProfile } | { ok: false; error: string }
 
 export interface CheckOptions {
-  /** The target job title. Only the tagline may repeat it. */
-  jobTitle?: string
   /** What to do with text that needs the AI check when that check cannot run. */
   onUnavailable?: "use_exact_fact" | "mark"
   /** Show the user's exact fact in place of a sentence that failed the check. */

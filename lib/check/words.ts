@@ -111,19 +111,6 @@ export const PASSIVE_BEFORE_LINK = new Set(
   "asked invited hired nominated promoted selected chosen shortlisted featured accepted admitted certified licensed recognized recognised trained supervised mentored sponsored funded fired paid".split(" "),
 )
 
-/** Plain words for a job. A title from a posting may stand in the tagline only when it is made of nothing else. */
-export const TITLE_WORDS = new Set(
-  (
-    "junior senior staff lead principal graduate trainee intern entry level mid of and " +
-    "software frontend backend fullstack front end back full stack web mobile ios android cloud data machine learning ml ai platform infrastructure " +
-    "devops site reliability security network systems system embedded hardware firmware game graphics ui ux user interface experience product design " +
-    "visual interaction brand graphic motion content technical support customer success sales marketing growth finance financial business operations " +
-    "project program programme research quality assurance qa test automation database solutions sound video film music office legal clinical medical " +
-    "mechanical electrical civil chemical structural environmental industrial process manufacturing primary secondary school english science math maths " +
-    "tools tooling visualization visualisation analytics accessibility community social media event events travel"
-  ).split(" "),
-)
-
 /** Two words support each other when they share a group. */
 const SYNONYMS: readonly string[] = [
   "build create make develop implement write code program construct",

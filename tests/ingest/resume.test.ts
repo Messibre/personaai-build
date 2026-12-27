@@ -194,7 +194,7 @@ describe("extractResume", () => {
     for (const project of result.data.projects) {
       for (const fact of project.facts) expect(normalized).toContain((fact.evidence ?? "").replace(/\s+/g, " "))
     }
-    expect(result.data.projects[0].facts.map((fact) => fact.text)).toEqual(["Used by 45+ teams"])
+    expect(result.data.projects[0].facts.map((fact) => fact.text)).toEqual(["used by 45+ product teams across web"])
   })
 
   it("returns a typed error, not a crash, when the model returns invalid JSON twice", async () => {

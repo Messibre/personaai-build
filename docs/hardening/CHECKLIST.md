@@ -54,8 +54,9 @@ Every row was run with mock services. "Unit" files are in `tests/`, "browser" fi
 
 ## Open
 
-- The code checker refuses most honest rewordings (79 of 90 on the last held-out set). The exact fact is shown in their place.
+- The code checker refuses most honest rewordings (67 of 80 on the last held-out set). The exact fact is shown in their place.
 - Real Gemini, Upstash and Vercel were never used. `docs/RELEASE.md` starts with a preview for that.
+- Somebody who opens another person's link in a browser with nothing open is not asked first. Asking everybody each time would be in the way of honest use. With other work open, the app does ask.
 - No test in Safari or Firefox, with a screen reader, or on a real printer.
 - A very long resume (7 jobs with 6 long facts each) prints on 3 pages. No fact is cut without asking.
 - The first request of an old `?id=` link still has the secret in it, so it reaches the request log of Vercel once.

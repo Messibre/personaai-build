@@ -49,6 +49,18 @@ export async function loadPages(signal?: AbortSignal): Promise<{ pages: PageView
   return request("/api/pages", { signal })
 }
 
+/**
+ * The list is what was true last time. A page that was online, or on its way, is opened again before anybody says "Online".
+ * Without an answer it is "not confirmed", never "online".
+ */
+export async function loadPagesNow(signal?: AbortSignal, applicationId?: string): Promise<{ pages: PageView[]; warning?: string }> {
+  const { pages, warning } = await loadPages(signal)
+  const now = await Promise.all(
+    pages.map((page) => ((!applicationId || page.applicationId === applicationId) && ["live", "building", "unverified"].includes(page.status) ? readPage(page.id, signal).catch((): PageView => (page.status === "live" ? { ...page, status: "unverified" } : page)) : page)),
+  )
+  return { pages: now, ...(warning ? { warning } : {}) }
+}
+
 export const readPage = async (id: string, signal?: AbortSignal) => (await request<{ page: PageView }>(`/api/pages/${id}`, { signal })).page
 
 const isPage = (value: unknown): value is PageView => typeof value === "object" && value !== null && "id" in value && "status" in value

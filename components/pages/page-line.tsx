@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
 import { useLoaded } from "@/lib/client/jobs-load"
 import { asFailure, type RequestFailure } from "@/lib/client/request"
-import { loadPages, previewPage, showsSamePage, watchPage } from "@/lib/client/pages"
+import { loadPagesNow, previewPage, showsSamePage, watchPage } from "@/lib/client/pages"
 import { Button } from "@/components/ui/button"
 import type { PageView } from "@/lib/schemas/page"
 import { PageAddress } from "./page-status"
@@ -24,7 +24,7 @@ interface PageLineProps {
 /** One line about this job's public page: is it online, and does it show the text that is here now. */
 export function PageLine({ applicationId, applicationVersion, blocked, beforeLeave }: PageLineProps) {
   const router = useRouter()
-  const load = useCallback(async (signal: AbortSignal) => (await loadPages(signal)).pages.find((page) => page.applicationId === applicationId) ?? null, [applicationId])
+  const load = useCallback(async (signal: AbortSignal) => (await loadPagesNow(signal, applicationId)).pages.find((page) => page.applicationId === applicationId) ?? null, [applicationId])
   const { state, reload, update } = useLoaded(load)
   const page = state.status === "ready" ? state.data : null
   const [freshness, setFreshness] = useState<Freshness>("unknown")

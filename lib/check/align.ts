@@ -4,7 +4,8 @@ import { BUILD_KEY, LIMITERS, NEGATION_SUPPORT, NEGATORS, PASSIVE_BEFORE_LINK, P
 /**
  * True words can be put together into something false: "Built an app to manage 300 beds" holds every word
  * of "I managed 300 beds". So a sentence is accepted only when it is one sentence of one fact, told in the
- * same order, with the same main verb and object. Only the few omissions named below are allowed.
+ * same order, and carries all of that fact. Nothing may be left out: "Worked as a doctor in a TV series" does
+ * not support "I worked as a doctor", and no list of words can tell which part is safe to drop.
  * Everything else is refused, also when it is honest. The product then shows the fact itself.
  */
 
@@ -27,8 +28,8 @@ interface Part {
 /** Small words that may come and go. Every other one ("have", "am", "my", "we", "of", "for") has to be in the same place. */
 const FREE = new Set(["a", "an", "the", "and", "also", "both", ",", "-", "(", ")", "/", "|", "·"])
 const RELATIVE = new Set(["that", "which", "who", "is", "are", "was", "were"])
-/** "Built with React", "built using React" and "built in React" say the same. */
-const SAME_LINK: Record<string, string> = { using: "with", via: "with", in: "with", into: "to", onto: "on" }
+/** "Built with React" and "built using React" say the same. "Worked with Google" and "worked in Google" do not. */
+const SAME_LINK: Record<string, string> = { using: "with", via: "with", into: "to", onto: "on" }
 
 /** Also links between things, next to the ones in GLUE: "concerns about data loss" is not data loss. */
 const MORE_LINKS = new Set(
@@ -93,59 +94,11 @@ function keepsWarnings(own: readonly Part[], fact: readonly Part[]): boolean {
   })
 }
 
-/** Whether `fact[from]` up to `fact[to - 1]` may be left out in front of `fact[to]`. */
-function mayLeaveOut(own: Part, fact: readonly Part[], from: number, to: number): boolean {
-  const left = fact.slice(from, to)
-  const target = fact[to]
-  if (left.some((part) => isPastDoing(part.token) && !part.before.includes("-"))) return false
-  // "The first round" is not "the round".
-  if (left.some((part) => /^(?:first|second|third|last|final|next|previous|other|another|half|\d+(?:st|nd|rd|th))$/.test(part.token.text))) return false
-  // Describing words in front of the thing: "hospital beds" may be told as "beds".
-  const oneThing = [...left.slice(1), target].every((part) => part.before.every((word) => word === "-"))
-  if (oneThing) return links(own) === links(target, left[0].before)
-  if (left.some((part) => isDoing(part.token))) return false
-  // Items of a list: "React, Rust and Go" may be told as "Go".
-  const isList = [...left.slice(1), target].every((part) => links(part) === "")
-  if (isList && target.before.some((word) => word === "and" || word === ",")) return links(own) === links(target, left[0].before)
-  // "Moved the shop from MySQL to Postgres": where it ended is true without where it began.
-  if (links(left[0]) === "from" && left.slice(1).every((part) => part.before.length === 0) && links(target) === "to") return links(own) === "to"
-  // "Cut costs at the depot by 12%": how much belongs to the main verb.
-  const amount = target.token.type === "number" && target.token.number.unit === "%" && links(target) === "by"
-  return amount && links(own) === "by"
-}
-
-/** Whether the sentence may stop after `fact[at]`. It may not stop in the middle of a thing or before "of". */
-function mayStop(fact: readonly Part[], at: number): boolean {
-  const last = fact[at]
-  const next = fact[at + 1]
-  if (!next) return true
-  if (next.token.type === "word" && next.before.length === 0 && /(?:ly|^daily|^weekly)$/.test(next.token.text)) return true
-  // "A clinic run by my sister" may stop at the clinic.
-  if (next.before.length === 0 && (isPastDoing(next.token) || next.token.text === "run") && !isDoing(last.token) && fact[at + 2]?.before.includes("by")) return true
-  // "An editor handling 50k nodes" may stop at the editor. "Firmware testing tools" may not stop at the firmware.
-  const after = fact[at + 2]
-  if (next.before.length === 0 && isDoing(next.token) && !isPastDoing(next.token) && after && (after.token.type === "number" || after.before.some((word) => ["a", "an", "the"].includes(word)))) return true
-  if (next.before.length === 0 || next.before.every((word) => word === "-" || word === "the" || word === "a" || word === "an" || word === "my")) return false
-  if (next.before.includes("of")) return false
-  if (last.token.type === "number" && last.before.includes("from")) return false
-  // "Agreed to sell", "failed to cut" and "mentored by Priya" are not finished after the verb.
-  return !(isPastDoing(last.token) && (next.before.includes("to") || next.before.includes("by")))
-}
-
-/** Lines the sentence up with the fact from two given places on, in order and without inventing links. */
+/** Lines the sentence up with the fact from two given places on: every part, in order, with the same links, to the end. */
 function lineUp(own: readonly Part[], fact: readonly Part[], ownAt: number, factAt: number): boolean {
-  if (!sameToken(own[ownAt].token, fact[factAt].token)) return false
-  if (ownAt === own.length - 1) return mayStop(fact, factAt)
-  const next = own[ownAt + 1]
-  for (let to = factAt + 1; to < fact.length; to += 1) {
-    const linked = to === factAt + 1 ? links(next) === links(fact[to]) : mayLeaveOut(next, fact, factAt + 1, to) && (isDoing(fact[factAt].token) || fact[factAt + 1].before.length > 0 || describes(fact, factAt, to))
-    if (linked && lineUp(own, fact, ownAt + 1, to)) return true
-  }
-  return false
+  if (own.length - ownAt !== fact.length - factAt) return false
+  return own.slice(ownAt).every((part, index) => sameToken(part.token, fact[factAt + index].token) && (index === 0 || links(part) === links(fact[factAt + index])))
 }
-
-/** All words up to `to` belong to one thing, so its last word is still there. */
-const describes = (fact: readonly Part[], from: number, to: number) => fact.slice(from + 1, to + 1).every((part) => part.before.length === 0 || part.before.every((word) => word === "-"))
 
 const PRONOUN_START = new Set(["i", "it", "this", "a", "an", "the", "also", "and", "that", "which"])
 
@@ -180,16 +133,16 @@ function startsRight(own: readonly Part[], fact: readonly Part[], ownProject: bo
     }
     // A description of the person's own project ("Token compiler with presets") may be told as "I built a ...".
     const described = ownProject && isBuild(first.token) && !did && !isDoing(fact[0].token) && own.length > 1 && !wasDone(first)
-    return described && isThing(fact) && links(own[1]) === "" && startsAtThing(own.slice(1), fact, 0)
+    return described && isThing(fact) && links(own[1]) === "" && lineUp(own, fact, 1, 0)
   }
   if (says("i")) return false
   if (says("was") || says("were")) return false
   if (did) {
     // "Built an app that sorts mail" may be told as "An app that sorts mail".
     if (!isBuild(fact[0].token) || passive || fact.length < 2 || links(fact[1]) !== "") return false
-    return (links(first) === "" || first.before.every((word) => PRONOUN_START.has(word) && word !== "it" && word !== "this")) && startsAtThing(own, fact, 1)
+    return (links(first) === "" || first.before.every((word) => PRONOUN_START.has(word) && word !== "it" && word !== "this")) && lineUp(own, fact, 0, 1)
   }
-  return startsAtThing(own, fact, 0)
+  return lineUp(own, fact, 0, 0)
 }
 
 /** No verb of its own directly after the first thing: "Nurses use Epic" is not a thing somebody built. */
@@ -199,16 +152,6 @@ function isThing(fact: readonly Part[]): boolean {
   const next = fact[end + 1]
   if (/[^s]s$/.test(fact[0].token.text) && end > 0) return false
   return fact.slice(1, end + 1).every((part) => !/[^su]s$/.test(part.token.text) || part === fact[end]) && !(next && isPastDoing(next.token) && next.before.some((word) => word === "was" || word === "were"))
-}
-
-/** The sentence starts inside the first thing of the fact, and still names the thing itself. */
-function startsAtThing(own: readonly Part[], fact: readonly Part[], from: number): boolean {
-  const end = firstThing(fact, from)
-  for (let at = from; at <= end; at += 1) {
-    if (fact.slice(from, at).some((part) => isPastDoing(part.token) && !part.before.includes("-"))) return false
-    if (lineUp(own, fact, 0, at)) return true
-  }
-  return false
 }
 
 const SENTENCE_END = new Set([".", ";", "!", "?", ":"])
@@ -286,31 +229,65 @@ function withoutNames(parts: Part[], kinds: readonly string[]): Part[] | null {
   return out.some((part) => part.token.type === "name") || out.length === 0 ? null : out
 }
 
-/** True when every part of the text is one sentence of one fact, told again. `marked` is the text with its approved names marked. */
-export function tellsTheFacts(text: string, marked: string, kinds: readonly string[], facts: readonly AlignFact[]): boolean {
-  const sources = facts.flatMap((fact) =>
-    sentences(read(plainText(fact.text))).flatMap((parts) => {
+interface Source {
+  fact: number
+  parts: Part[]
+  ownProject: boolean
+  kind?: string
+  /** Which pieces of the fact this one tells. */
+  pieces: string[]
+}
+
+function sourcesOf(facts: readonly AlignFact[]): { sources: Source[]; whole: string[][] } {
+  const sources: Source[] = []
+  const whole = facts.map((fact, index) =>
+    sentences(read(plainText(fact.text))).flatMap((parts, at) => {
       const done = splitDone(parts)
-      return [parts, ...(done.length > 1 ? done : [])].flatMap(tellings).map((telling) => ({ parts: telling, ownProject: fact.ownProject === true, kind: fact.kind }))
+      const names = done.map((_, piece) => `${at}.${piece}`)
+      const add = (told: Part[], pieces: string[]) => tellings(told).forEach((telling) => sources.push({ fact: index, parts: telling, ownProject: fact.ownProject === true, kind: fact.kind, pieces }))
+      add(parts, names)
+      if (done.length > 1) done.forEach((piece, number) => add(piece, [names[number]]))
+      return names
     }),
   )
-  const backed = (parts: Part[]): boolean => {
+  return { sources, whole }
+}
+
+/**
+ * True when every part of the text is one sentence of one fact, told again, and every fact it uses is told to its end.
+ * The next sentence of a fact may take the first one back. `marked` is the text with its approved names marked.
+ */
+export function tellsTheFacts(text: string, marked: string, kinds: readonly string[], facts: readonly AlignFact[]): boolean {
+  const { sources, whole } = sourcesOf(facts)
+  const backing = (parts: Part[]): Source[] => {
     // "I found X could not keep up" is how people answer "What was the hardest part?". It needs a whole statement after it.
     const [head, next] = parts
     if (next && head.token.text === "found" && head.before.join(" ") === "i") {
       const answer = [{ ...next, before: next.before.filter((word) => word !== "that") }, ...parts.slice(2)]
-      if (sources.some((fact) => fact.kind === "hard" && fact.parts.some((part, index) => index > 0 && states(part)) && startsRight(answer, fact.parts, false) && keepsWarnings(answer, fact.parts) && answer.some(states))) return true
+      const answered = sources.filter((source) => source.kind === "hard" && source.parts.some((part, index) => index > 0 && states(part)) && startsRight(answer, source.parts, false) && keepsWarnings(answer, source.parts) && answer.some(states))
+      if (answered.length > 0) return answered
     }
-    return sources.some((fact) => startsRight(parts, fact.parts, fact.ownProject) && keepsWarnings(parts, fact.parts))
+    return sources.filter((source) => startsRight(parts, source.parts, source.ownProject) && keepsWarnings(parts, source.parts))
   }
-  const told = (parts: Part[]): boolean => {
-    if (backed(parts)) return true
-    const done = splitDone(parts)
-    return done.length > 1 && done.every(backed)
+  /** What backs each statement of the text, or null when one has nothing. */
+  const statements = (all: Part[][]): Source[][] | null => {
+    const out: Source[][] = []
+    for (const parts of all) {
+      const direct = backing(parts)
+      const found = direct.length > 0 ? [direct] : splitDone(parts).length > 1 ? splitDone(parts).map(backing) : [[]]
+      if (found.some((list) => list.length === 0)) return null
+      out.push(...found)
+    }
+    return out
   }
-  const plain = sentences(read(text))
+  const tells = (all: Part[][]): boolean => {
+    const found = all.length > 0 ? statements(all) : null
+    if (!found) return false
+    const told = facts.map((_, index) => new Set(found.flat().filter((source) => source.fact === index).flatMap((source) => source.pieces)))
+    const complete = (fact: number) => whole[fact].every((piece) => told[fact].has(piece))
+    return found.every((list) => list.some((source) => complete(source.fact)))
+  }
+  if (tells(sentences(read(text)))) return true
   const named = sentences(read(marked)).map((parts) => withoutNames(parts, kinds))
-  if (plain.length === 0) return false
-  if (plain.every(told)) return true
-  return named.length > 0 && named.every((parts) => parts !== null && told(parts))
+  return !named.includes(null) && tells(named.filter((parts) => parts !== null))
 }
