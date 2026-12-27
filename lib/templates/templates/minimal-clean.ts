@@ -1,81 +1,37 @@
-import { e, safeUrl, safeImageSrc, stripMd } from "../shared/escape"
-import { buildAbout } from "../shared/sections/about"
-import { buildContact } from "../shared/sections/contact"
-import { buildEducation } from "../shared/sections/education"
-import { buildExperience } from "../shared/sections/experience"
-import { buildFooter } from "../shared/sections/footer"
-import { buildGitHubStats } from "../shared/sections/github-stats"
-import { buildNav } from "../shared/sections/nav"
-import { buildNow } from "../shared/sections/now"
-import { buildSkills } from "../shared/sections/skills"
-import { buildTestimonials } from "../shared/sections/testimonials"
-import { buildWriting } from "../shared/sections/writing"
-import { shell } from "../shared/shell"
-import { THEMES } from "../shared/themes"
-import type { TemplateData } from "../shared/types"
-import { getColorScheme, getLangs, getTopics } from "../shared/utils"
+import { html } from "../shared/escape"
+import { about, bar, contactLinks, education, experience, name, photo, projects, skills, tagline } from "../shared/parts"
+import { SANS } from "../shared/theme"
+import type { Template } from "./template"
 
-/* ===== TEMPLATE: MINIMAL CLEAN (now premium dark minimal) ===== */
-export function buildMinimalClean(data: TemplateData): string {
-  const { profile, repos, config, photoUrl, aiBio, aiProjects, heroTagline, targetRole } = data
-  const c = getColorScheme(config.colorScheme)
-  const langs = getLangs(repos)
-  const topics = getTopics(repos)
-  const name = profile.name || profile.username
-  const img = safeImageSrc(photoUrl || profile.avatar_url)
-
-  const extra = `
-    .hero { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
-    .hero-photo { width: 120px; height: 120px; border-radius: 50%; object-fit: cover; border: 2px solid ${c.accent}40; margin-bottom: 28px; box-shadow: 0 0 40px ${c.accent}15; }
-    .hero h1 { font-size: clamp(1.5rem, 3vw, 2.2rem); font-weight: var(--display-weight); color: var(--text); margin-bottom: 8px; letter-spacing: var(--display-tracking); }
-    .hero p { font-size: 15px; color: var(--muted); letter-spacing: 0.5px; }
-    .hero .cta { display: inline-block; margin-top: 28px; padding: 12px 32px; border: 1.5px solid ${c.accent}; color: ${c.accent}; border-radius: 8px; font-weight: 500; font-size: 14px; letter-spacing: 0.5px; }
-    .hero .cta:hover { background: ${c.accent}; color: var(--accent-contrast); }
-    .project-list { display: flex; flex-direction: column; }
-    .project-item { padding: 24px 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 16px; transition: all .3s; }
-    .project-item:hover { padding-left: 12px; border-color: ${c.accent}30; }
-    .project-item h3 { font-size: 16px; font-weight: 600; color: var(--text); }
-    .project-item p { font-size: 13px; color: var(--muted); margin-top: 4px; }
-    .project-item a { font-size: 13px; color: ${c.accent}; white-space: nowrap; font-weight: 500; }
-  `
-  const body = `
-  ${buildNav(name, config.sections, c.accent)}
-  <section id="home" class="hero">
-    <img src="${img}" alt="${e(name)}" class="hero-photo hero-anim hero-photo-parallax" crossorigin="anonymous">
-    <h1 class="hero-anim">${e(name)}</h1>
-    ${(aiBio || profile.bio) ? `<p class="hero-anim">${e((aiBio || profile.bio))}</p>` : ""}
-    <a href="#projects" class="cta hero-anim">View Work</a>
-  </section>
-  <main>
-  ${config.sections.includes("about") ? buildAbout(profile, aiBio, c.accent, repos) : ""}
-  ${config.sections.includes("skills") ? `<section id="skills" class="section"><div class="container"><p class="section-label reveal">Skills</p><h2 class="section-title reveal">Technologies</h2><div style="display:flex;flex-wrap:wrap;gap:0">${buildSkills(langs, topics)}</div></div></section>` : ""}
-  ${config.sections.includes("projects") ? `
-  <section id="projects" class="section" style="background:var(--surface)">
-    <div class="container">
-      <p class="section-label reveal">Work</p>
-      <h2 class="section-title reveal">Projects</h2>
-      <div class="project-list">
-        ${(aiProjects && aiProjects.length > 0 ? aiProjects.slice(0, 8).map(p => `
-          <div class="project-item reveal">
-            <div><h3>${e(p.name)}</h3><p>${e(stripMd(p.description))}</p></div>
-            <a href="${safeUrl(p.url)}" target="_blank" rel="noopener">&rarr;</a>
-          </div>`) : repos.filter(r => !r.fork).slice(0, 8).map(r => `
-          <div class="project-item reveal">
-            <div><h3>${e(r.name)}</h3><p>${e(stripMd(r.description || "A carefully crafted project."))}</p></div>
-            <a href="${safeUrl(r.html_url)}" target="_blank" rel="noopener">&rarr;</a>
-          </div>`)).join("")}
-      </div>
-    </div>
-  </section>` : ""}
-  ${config.sections.includes("experience") ? buildExperience(data.aiResume, data.resumeText, c.accent) : ""}
-  ${config.sections.includes("github-stats") ? buildGitHubStats(profile, c.accent, repos) : ""}
-  ${config.sections.includes("testimonials") ? buildTestimonials(c.accent) : ""}
-  ${config.sections.includes("now") ? buildNow(data.targetRole, c.accent) : ""}
-  ${config.sections.includes("education") ? buildEducation(data.resumeText, c.accent) : ""}
-  ${config.sections.includes("writing") ? buildWriting(data.socialLinks, c.accent) : ""}
-  ${config.sections.includes("contact") ? buildContact(profile, c.accent, data.socialLinks) : ""}
-  </main>
-  ${buildFooter(name, c.accent)}`
-
-  return shell(c.accent, extra, body, name, aiBio || profile.bio || undefined, img, [...getLangs(repos), ...getTopics(repos)], data.socialLinks, profile.html_url, THEMES["minimal-clean"])
+/** Quiet and quick to read: headings in a left margin, the text beside them. */
+export const minimalClean: Template = {
+  theme: {
+    mode: "light",
+    light: { bg: "#ffffff", surface: "#f7f7f5", text: "#191918", muted: "#5d5d58", line: "#e3e3de" },
+    dark: { bg: "#141413", surface: "#1e1e1c", text: "#f0f0ec", muted: "#a5a59e", line: "#33332f" },
+    body: `'Inter', ${SANS}`,
+    display: `'Inter', ${SANS}`,
+    fonts: ["Inter:wght@400;500;600;700"],
+  },
+  css: `:root{--wide:920px}
+.bar{padding-block:12px}
+.intro{display:flex;align-items:flex-start;justify-content:space-between;gap:20px 40px;padding-block:clamp(28px,6vw,72px) clamp(36px,6vw,64px)}
+.intro>div{min-width:0}
+.name{font-weight:700;font-size:clamp(2.25rem,6vw,3.5rem)}
+.name.long{font-size:clamp(1.75rem,5vw,2.75rem)}
+.tagline{margin-top:14px;max-width:38rem}
+.contact{margin-top:14px;font-weight:500}
+.section{padding-block:36px;border-top:1px solid var(--line)}
+.section h2{margin-bottom:16px;font-size:1.0625rem;font-weight:600;line-height:1.65;color:var(--accent)}
+.project h3,.role h3{font-size:1.0625rem;font-weight:600;line-height:1.65}
+.project p,.role li{margin-top:4px}
+@media (min-width:760px){.section{display:grid;grid-template-columns:150px 1fr;gap:40px}.section h2{margin:0}.photo{width:120px;height:120px}}
+@media (max-width:479px){.intro{flex-direction:column-reverse}.photo{width:76px;height:76px}}`,
+  body(page) {
+    const blocks = [about(page), projects(page), experience(page), skills(page), education(page)]
+    return html`<header class="wrap">${bar(blocks)}</header>
+<main id="main-content" class="wrap">
+<div class="intro"><div>${name(page)}${tagline(page)}${contactLinks(page)}</div>${photo(page)}</div>
+${blocks}</main>`
+  },
 }
