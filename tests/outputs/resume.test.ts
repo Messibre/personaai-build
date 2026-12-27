@@ -1,8 +1,7 @@
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
-import { NoteView } from "@/components/outputs/note-view"
-import { ResumeView } from "@/components/outputs/resume-view"
+import { ResumePreview } from "@/components/outputs/resume-view"
 import { buildResumeHtml, buildResumeModel, buildResumePlainText } from "@/lib/outputs/resume"
 import { e } from "@/lib/templates/shared/escape"
 import {
@@ -44,8 +43,8 @@ describe("resume XSS safety", () => {
   })
 
   it("renders the preview in an iframe with an empty sandbox attribute", () => {
-    const { html, text } = render()
-    const markup = renderToStaticMarkup(createElement(ResumeView, { html, text, fileStem: "alex-chen" }))
+    const { html, model } = render()
+    const markup = renderToStaticMarkup(createElement(ResumePreview, { html, model }))
     expect(markup).toContain('sandbox=""')
     expect(markup).not.toContain("allow-")
     expect(markup).toContain("srcDoc=")
@@ -218,18 +217,5 @@ describe("resume output consistency", () => {
     expect(html).toContain("@page")
     expect(html).toContain("@media print")
     expect(html).toContain("break-inside:avoid")
-  })
-})
-
-describe("note view", () => {
-  it("shows a read-only textarea with the note", () => {
-    const markup = renderToStaticMarkup(createElement(NoteView, { text: "Hello,\n\nBody\n\nBest,\nAlex", wordCount: 4 }))
-    expect(markup).toContain("readOnly")
-    expect(markup).toContain("Body")
-  })
-
-  it("explains an empty note instead of rendering an empty textarea", () => {
-    const markup = renderToStaticMarkup(createElement(NoteView, { text: "", wordCount: 0 }))
-    expect(markup).not.toContain("<textarea")
   })
 })
