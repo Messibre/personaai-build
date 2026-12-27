@@ -138,6 +138,11 @@ function ReviewScreen({ job, page: firstPage, preview: firstPreview, refused, ba
     // `status` is left out on purpose: each answer changes it, and that must not start the watch again.
   }, [pageId, showStatus, looking])
 
+  // Only after the new preview is on the screen is there something to go to.
+  useEffect(() => {
+    if (failure?.code === "preview_changed") top.current?.focus()
+  }, [failure])
+
   async function publish() {
     if (sending || settling || !preview) return
     setSending(true)
@@ -176,7 +181,6 @@ function ReviewScreen({ job, page: firstPage, preview: firstPreview, refused, ba
       setFailure(asFailure(error))
     }
     setShowStatus(false)
-    focusTop()
   }
 
   const focusTop = () => requestAnimationFrame(() => (window.scrollTo({ top: 0 }), top.current?.focus({ preventScroll: true })))
@@ -266,10 +270,10 @@ function ReviewScreen({ job, page: firstPage, preview: firstPreview, refused, ba
         {failure && failure.code !== "preview_changed" && <Refused failure={failure} back={back} onReload={onReload} />}
         {!closed && (
           <div className="flex flex-col items-start gap-2 pt-2">
-          <Button type="submit" size="lg" aria-disabled={sending || settling}>
-            {sending ? "Sending…" : settling ? "Getting the page ready…" : online ? "Update the page" : "Put it online"}
-          </Button>
-          <p className="text-sm text-muted-foreground">You can take it down again in My pages.</p>
+            <Button type="submit" size="lg" aria-disabled={sending || settling}>
+              {sending ? "Sending…" : settling ? "Getting the page ready…" : online ? "Update the page" : "Put it online"}
+            </Button>
+            <p className="text-sm text-muted-foreground">You can take it down again in My pages.</p>
           </div>
         )}
       </div>
