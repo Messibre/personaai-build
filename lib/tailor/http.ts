@@ -1,4 +1,4 @@
-import type { ZodType, ZodTypeDef } from "zod"
+import type { ZodType } from "zod"
 import type { TailorError, TailorErrorCode } from "./pipeline"
 import { MAX_BODY_BYTES } from "./requests"
 
@@ -22,7 +22,7 @@ export function stageErrorResponse(error: TailorError): Response {
 }
 
 /** Parses and validates a JSON body with a hard size cap. Returns a Response on any problem. */
-export async function readValidatedBody<T>(request: Request, schema: ZodType<T, ZodTypeDef, unknown>): Promise<T | Response> {
+export async function readValidatedBody<T>(request: Request, schema: ZodType<T>): Promise<T | Response> {
   const declared = Number(request.headers.get("content-length"))
   if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
     return errorResponse(413, "Request body too large.", "too_large")

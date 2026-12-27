@@ -11,7 +11,7 @@ const PROFILE = {
   topThree: ["React"],
 }
 
-function run(client: MockClient, schema: z.ZodType<unknown, z.ZodTypeDef, unknown> = jobProfileSchema) {
+function run(client: MockClient, schema: z.ZodType<unknown> = jobProfileSchema) {
   return generateStructured(client, { prompt: "Extract the profile.", schema, maxOutputTokens: 500 })
 }
 

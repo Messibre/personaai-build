@@ -1,6 +1,24 @@
 import { ONE_MINUTE_MS, withGuards } from "@/lib/security/guard"
 import { NextResponse } from "next/server"
+import { fetchPageText } from "@/lib/security/page-text"
 import { isRecord, readJsonBody } from "@/lib/api/read-json"
+
+function isNotionHost(host: string): boolean {
+  return host === "notion.so" || host.endsWith(".notion.so") || host === "notion.site" || host.endsWith(".notion.site")
+}
+
+/** Page text as short parts. A page that cannot be read gives none, so the next approach is tried. */
+async function readPublicPage(url: string, maxSentences: number): Promise<string[]> {
+  try {
+    const page = await fetchPageText(url, { isHostAllowed: isNotionHost })
+    if (!page) return []
+    const sentences = page.body.split(/[.!?]+/).map((s) => s.trim()).filter((s) => s.length > 20)
+    return [page.title, page.description, ...sentences.slice(0, maxSentences)].filter(Boolean)
+  } catch (err) {
+    console.warn("[notion] page skipped:", err instanceof Error ? err.name : "unknown")
+    return []
+  }
+}
 
 export function extractPageId(url: string): string | null {
   try {
@@ -9,14 +27,7 @@ export function extractPageId(url: string): string | null {
     const parsed = new URL(raw)
     if (parsed.protocol !== "https:") return null
     const host = parsed.hostname.toLowerCase()
-    const isNotionHost =
-      host === "notion.so" ||
-      host.endsWith(".notion.so") ||
-      host === "notion.site" ||
-      host.endsWith(".notion.site")
-    if (!isNotionHost) {
-      return null
-    }
+    if (!isNotionHost(host)) return null
     const pathParts = parsed.pathname.split("/").filter(Boolean)
     const lastPart = pathParts[pathParts.length - 1] || ""
     const match = lastPart.match(/([a-f0-9]{32})$/i) || lastPart.match(/([a-f0-9-]{36})$/i)
@@ -96,84 +107,13 @@ async function handlePost(request: Request): Promise<Response> {
           }
         }
       }
-    } catch {
-      // API approach failed, try scraping
+    } catch (err) {
+      console.warn("[notion] api skipped:", err instanceof Error ? err.name : "unknown")
     }
 
-    // Approach 2: If API approach returned nothing, try fetching the public HTML page
-    if (textParts.length === 0) {
-      try {
-        const htmlRes = await fetch(url, {
-          headers: {
-            "User-Agent": "Mozilla/5.0 (compatible; PersonaAI/1.0)",
-            "Accept": "text/html",
-          },
-          signal: AbortSignal.timeout(10000),
-        })
-
-        if (htmlRes.ok) {
-          const html = await htmlRes.text()
-
-          // Extract text from meta tags (most reliable for public pages)
-          const descMatch = html.match(/<meta\s+(?:name|property)=["'](?:description|og:description|twitter:description)["']\s+content=["']([^"']+)["']/i)
-          const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i)
-
-          // Extract text content from the page body
-          // Remove script and style tags, then strip HTML
-          let bodyText = html
-            .replace(/<script[\s\S]*?<\/script>/gi, "")
-            .replace(/<style[\s\S]*?<\/style>/gi, "")
-            .replace(/<[^>]+>/g, " ")
-            .replace(/&nbsp;/g, " ")
-            .replace(/&amp;/g, "&")
-            .replace(/&lt;/g, "<")
-            .replace(/&gt;/g, ">")
-            .replace(/&#x27;/g, "'")
-            .replace(/&quot;/g, '"')
-            .replace(/\s+/g, " ")
-            .trim()
-
-          if (titleMatch) textParts.push(titleMatch[1].trim())
-          if (descMatch) textParts.push(descMatch[1].trim())
-
-          // Get meaningful text chunks (skip very short fragments)
-          const sentences = bodyText.split(/[.!?]+/).filter((s) => s.trim().length > 20)
-          textParts.push(...sentences.slice(0, 30).map((s) => s.trim()))
-        }
-      } catch {
-        // HTML scrape also failed
-      }
-    }
-
-    // Approach 3: Try notion.site URL format
-    if (textParts.length === 0) {
-      try {
-        const siteUrl = `https://${pageId}.notion.site`
-        const siteRes = await fetch(siteUrl, {
-          headers: { "User-Agent": "Mozilla/5.0 (compatible; PersonaAI/1.0)", "Accept": "text/html" },
-          signal: AbortSignal.timeout(8000),
-          redirect: "follow",
-        })
-
-        if (siteRes.ok) {
-          const html = await siteRes.text()
-          const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i)
-          if (titleMatch) textParts.push(titleMatch[1].trim())
-
-          const bodyText = html
-            .replace(/<script[\s\S]*?<\/script>/gi, "")
-            .replace(/<style[\s\S]*?<\/style>/gi, "")
-            .replace(/<[^>]+>/g, " ")
-            .replace(/\s+/g, " ")
-            .trim()
-
-          const sentences = bodyText.split(/[.!?]+/).filter((s) => s.trim().length > 20)
-          textParts.push(...sentences.slice(0, 20).map((s) => s.trim()))
-        }
-      } catch {
-        // All approaches failed
-      }
-    }
+    // Approach 2: the public page itself, then its notion.site address.
+    if (textParts.length === 0) textParts = await readPublicPage(url, 30)
+    if (textParts.length === 0) textParts = await readPublicPage(`https://${pageId}.notion.site`, 20)
 
     // Deduplicate and clean
     const uniqueParts = [...new Set(textParts)].filter(
@@ -194,7 +134,7 @@ async function handlePost(request: Request): Promise<Response> {
     })
   } catch (err) {
     const traceId = crypto.randomUUID()
-    console.error(`[notion] error [${traceId}]:`, err)
+    console.error(`[notion] error [${traceId}]:`, err instanceof Error ? err.name : "unknown")
     return NextResponse.json(
       { error: "Something went wrong", traceId },
       { status: 500 }
