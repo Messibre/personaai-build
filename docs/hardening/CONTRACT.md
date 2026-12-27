@@ -36,7 +36,7 @@ Shared codes: `locked` 401, `access_code` 401, `cross_site` 403, `other_vault` 4
 
 | Route | Body | Answer |
 |---|---|---|
-| `POST /api/session` | `{ secret }` | `{ vaultRef, legacy }` and the cookie. 404 `bad_link` |
+| `POST /api/session` | `{ secret, replace? }` | `{ vaultRef, legacy }` and the cookie. 404 `bad_link`. 409 `other_work_open` when this device shows other work and `replace` is not true |
 | `DELETE /api/session` | | `{ ok: true }`, clears the cookie on this device |
 | `POST /api/vault` (code) | `{ name? }` | 201 `{ vault, version, link, secret }` and the cookie |
 | `GET /api/vault` | | `{ vault, version, link }` |
