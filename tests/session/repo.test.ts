@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest"
 import { MemoryKV, keys, sha256 } from "@/lib/kv"
 import { requireSession, startSession, VAULT_REF_HEADER } from "@/lib/session/session"
 import { createVault, loadVault, markLinkSaved, openLink, readLink, replaceLink, saveVault, type LegacySource } from "@/lib/vault/repo"
+import { mergeImport } from "@/lib/ingest/merge"
 import type { Vault } from "@/lib/schemas/vault"
+import { reviewItems } from "@/lib/vault/usable"
 import { loadAlexVault } from "../vault/helpers"
 
 const noLegacy: LegacySource = { read: async () => null, remove: async () => undefined }
@@ -17,6 +19,15 @@ async function requestFor(kv: MemoryKV, session: { vaultId: string; linkHash: st
   const cookie = (await startSession(new Request("http://localhost/"), session, kv)).split(";")[0]
   return new Request("http://localhost/api/vault", { ...init, headers: { cookie, ...(init.headers as Record<string, string>) } })
 }
+
+describe("a vault without a name", () => {
+  it("asks for the name with an empty field, and takes the name from an import", async () => {
+    const { vault } = (await createVault("", new MemoryKV())).stored
+    expect(reviewItems(vault)).toMatchObject([{ id: "name", text: "" }])
+    const imported = mergeImport(vault, { personName: "Alex Chen" })
+    expect(reviewItems(imported)).toMatchObject([{ id: "name", text: "Alex Chen" }])
+  })
+})
 
 describe("private links", () => {
   it("stores only a hash of the secret", async () => {

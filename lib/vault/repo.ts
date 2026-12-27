@@ -5,7 +5,7 @@ import { createSecret } from "@/lib/session/session"
 import { createVaultId } from "./id"
 import { getLegacySource, type LegacySource } from "./legacy"
 import { checkVaultLimits } from "./limits"
-import { createEmptyVault } from "./ops"
+import { createEmptyVault, DEFAULT_VAULT_NAME } from "./ops"
 
 /*
  * Server only. A vault has an internal id (not a password) and a private link secret (the password).
@@ -86,7 +86,7 @@ async function putNew(vault: Vault, meta: VaultMeta, kv: KV): Promise<StoredVaul
 export async function createVault(name: string, kv: KV = getKV()): Promise<{ stored: StoredVault; secret: string; linkHash: string }> {
   const now = new Date().toISOString()
   // Without a name the vault gets a placeholder that is marked as not confirmed, so it is never shown as a fact.
-  const empty = createEmptyVault(name.trim() || "Your name")
+  const empty = createEmptyVault(name.trim() || DEFAULT_VAULT_NAME)
   const vault: Vault = { ...empty, id: createVaultId(), ...(name.trim() ? {} : { person: { ...empty.person, nameConfirmed: false } }) }
   const stored = await putNew(vault, { createdAt: now }, kv)
   return { stored, ...(await addLink(vault.id, kv)) }
