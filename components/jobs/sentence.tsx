@@ -40,7 +40,7 @@ function Marked({ text, state }: Pick<ReadingSentence, "text" | "state">) {
   return (
     <SentenceText state={state}>
       {text.slice(0, cut)}
-      <span className="lg:whitespace-nowrap">
+      <span className={text.length - cut < 24 ? "whitespace-nowrap" : undefined}>
         {text.slice(cut)}
         <Hook state={state} />
       </span>
@@ -50,12 +50,14 @@ function Marked({ text, state }: Pick<ReadingSentence, "text" | "state">) {
 
 /** The facts under one sentence. */
 export function Facts({ sentence, children }: { sentence: ReadingSentence; children?: ReactNode }) {
-  const { state, facts, path } = sentence
+  const { state, facts, path, text } = sentence
+  // Word for word the same: showing it twice would only look like a mistake.
+  const same = state === "exact" && facts.length === 1 && facts[0].text === text
   return (
     <div data-state={state} className={cn(styles.fact, "flex flex-col gap-2 font-sans text-base max-lg:thread max-lg:pb-4")}>
       {facts.map((fact) => (
         <div key={fact.id}>
-          <p className="font-serif leading-relaxed">{fact.text}</p>
+          <p className={same ? undefined : "font-serif leading-relaxed"}>{same ? "This is your fact, word for word." : fact.text}</p>
           <p className="text-sm text-muted-foreground">
             {fact.source}. {CONFIRMED_BY_YOU_LABEL}.
           </p>
@@ -64,7 +66,7 @@ export function Facts({ sentence, children }: { sentence: ReadingSentence; child
       {facts.length === 0 && <p>{path === "tagline" ? "This line sums up your confirmed facts. It does not rest on one of them." : "The fact behind this is not in your work any more."}</p>}
       <div>
         <StateLabel state={state} />
-        <p className="text-sm text-muted-foreground">{STATE_WORDING[state]}</p>
+        {state !== "exact" && <p className="text-sm text-muted-foreground">{STATE_WORDING[state]}</p>}
       </div>
       {children}
     </div>

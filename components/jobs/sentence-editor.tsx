@@ -63,7 +63,7 @@ export function SentenceEditor({ editing }: { editing: Editing }) {
           </div>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" size="sm" aria-disabled={saving} disabled={text.trim() === ""}>
+          <Button type="submit" size="sm" variant={problem?.kind === "unsupported" ? "outline" : "default"} aria-disabled={saving} disabled={text.trim() === ""}>
             {saving ? "Checking…" : "Save"}
           </Button>
           <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={desk.stopEdit}>

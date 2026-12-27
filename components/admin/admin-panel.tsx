@@ -320,7 +320,7 @@ function People({ metrics, token }: { metrics: Metrics; token: string }) {
   return (
     <>
       <div>
-        <p className="font-serif text-4xl">{metrics.headline}</p>
+        <p className="pb-1 font-serif text-4xl">{metrics.headline}</p>
         <p className="text-pretty">people with one job came back for another posting, between one hour and 14 days later.</p>
         <p className="text-muted-foreground">
           {metrics.sameSittingSecond} did a second job in the same visit. {metrics.feedbackCount === 0 ? "Nobody said yet if the text was accurate." : `${metrics.accurateCount} of ${metrics.feedbackCount} answers said the text was accurate.`}
