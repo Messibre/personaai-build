@@ -17,6 +17,9 @@ const STATUS_BY_CODE: Record<TailorErrorCode, number> = {
   rewrite_failed: 502,
   check_failed: 502,
   ai_down: 503,
+  daily_limit: 429,
+  limits_down: 503,
+  too_many_requests: 429,
   unavailable: 503,
 }
 

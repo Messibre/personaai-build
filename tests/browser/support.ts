@@ -15,7 +15,7 @@ const visitor = () => `10.${randomBytes(3).join(".")}`
 export const test = base.extend<{ server: ServerInfo; policy: string[] }>({
   // Playwright wants an object pattern here, even when nothing is taken from it.
   // eslint-disable-next-line no-empty-pattern
-  server: async ({}, use, info) => use(info.project.name === "faults" ? SERVERS.faults : SERVERS.main),
+  server: async ({}, use, info) => use(info.project.name === "faults" ? SERVERS.faults : info.project.name === "limits" ? SERVERS.limits : SERVERS.main),
   // eslint-disable-next-line no-empty-pattern
   extraHTTPHeaders: async ({}, use) => use({ "x-test-client": visitor() }),
   policy: [
