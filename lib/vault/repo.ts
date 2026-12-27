@@ -107,6 +107,8 @@ export async function saveVault(vault: Vault, baseVersion: number, kv: KV = getK
 
 /** Removes the vault itself. Applications, pages and the link are removed by the delete route. */
 export async function removeVault(vaultId: string, kv: KV = getKV()): Promise<void> {
+  // Left first and for a short time: a slow tab that is still moving an old vault must not write it back.
+  await kv.set(keys.deletedVault(sha256(vaultId)), "1", { ttlSeconds: 60 * 60 })
   await kv.del(keys.vault(vaultId))
   await kv.removeFromSet(keys.vaultIndex, vaultId)
 }
@@ -192,6 +194,11 @@ export async function openLink(
     if (!(await loadVault(link.vaultId, kv))) {
       if (old) throw new StorageError("io", "Your vault could not be moved yet. Nothing was lost. Please try again.")
       // Neither the old nor the new copy exists: the vault was deleted.
+      return null
+    }
+    if (await kv.get(keys.deletedVault(sha256(link.vaultId)))) {
+      await removeVault(link.vaultId, kv)
+      await legacy.remove(secret)
       return null
     }
     // The mark goes last: if removing the old copy fails, the next open tries again.

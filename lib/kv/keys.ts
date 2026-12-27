@@ -8,6 +8,8 @@ export function sha256(value: string): string {
 export const keys = {
   vault: (vaultId: string) => `v2:vault:${vaultId}`,
   vaultIndex: "v2:vaults",
+  /** Says for one hour that this vault was deleted. */
+  deletedVault: (vaultIdHash: string) => `v2:deleted:${vaultIdHash}`,
   /** Private link: hash of the secret -> vault id. */
   link: (secretHash: string) => `v2:link:${secretHash}`,
   session: (tokenHash: string) => `v2:session:${tokenHash}`,

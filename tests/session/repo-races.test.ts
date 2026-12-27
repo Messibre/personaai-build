@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { MemoryKV, StorageError, keys, sha256 } from "@/lib/kv"
-import { createVault, loadVault, markLinkSaved, openLink, readLink, replaceLink, type LegacySource } from "@/lib/vault/repo"
+import { createVault, loadVault, markLinkSaved, openLink, readLink, removeVault, replaceLink, type LegacySource } from "@/lib/vault/repo"
 import { loadAlexVault } from "../vault/helpers"
 
 const noLegacy: LegacySource = { read: async () => null, remove: async () => undefined }
@@ -54,6 +54,31 @@ describe("records that cannot be read", () => {
     await expect(loadVault("vault-damaged", kv)).rejects.toMatchObject({ code: "corrupt" })
     await kv.set(keys.link("abc"), '{"vaultId":5}')
     await expect(readLink("abc", kv)).rejects.toMatchObject({ code: "corrupt" })
+  })
+
+  it("a slow tab does not write an old vault back after it was deleted", async () => {
+    const kv = new MemoryKV()
+    const old = loadAlexVault()
+    let stored: typeof old | null = old
+    const legacy: LegacySource = { read: async () => stored, remove: async () => void (stored = null) }
+    const slow: LegacySource = {
+      ...legacy,
+      read: async () => {
+        const copy = stored
+        // The other tab moves the vault, and the person deletes it, while this tab still holds the old copy.
+        const opened = await openLink(old.id, kv, legacy)
+        if (opened) {
+          await kv.del(keys.link(opened.linkHash))
+          await removeVault(opened.vaultId, kv)
+        }
+        return copy
+      },
+    }
+    // This tab made its claim before, so it goes on with the move.
+    await kv.set(keys.link(sha256(old.id)), JSON.stringify({ version: 1, vaultId: "new-internal-id-0001", createdAt: new Date().toISOString(), legacy: true, moving: true }))
+    expect(await openLink(old.id, kv, slow)).toBeNull()
+    expect(await kv.members(keys.vaultIndex)).toEqual([])
+    expect(await loadVault("new-internal-id-0001", kv)).toBeNull()
   })
 
   it("a link whose vault was deleted opens nothing", async () => {

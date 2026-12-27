@@ -38,8 +38,9 @@ test("when the check is down, only exact facts are shown, and an edit waits", as
   expect(new Set(Object.values(job.check.states))).toEqual(new Set(["exact"]))
 
   // A shorter form of the same fact is not the exact text, so it needs the check.
-  const [first] = job.draft.projects[0].sentences
-  const where = Object.keys(job.check.states).find((key) => key.startsWith("projects."))
+  const at = job.draft.resumeBullets.findIndex((sentence) => /^(?:Built|[A-Z][a-z]+ed) /.test(sentence.text))
+  const first = job.draft.resumeBullets[at]
+  const where = Object.keys(job.check.states).find((key) => key.startsWith("resumeBullets.") && key.split(".")[1] === String(at))
   const edit = await ok<{ application: ApplicationView; result: { status: string } }>(await page.request.post(`/api/applications/${job.id}/edit`, { data: { version: job.version, path: where, text: `I ${first.text[0].toLowerCase()}${first.text.slice(1)}`, factIds: first.factIds } }))
   expect(edit.result.status).toBe("not_checked")
   const blocked = await askToPublish(page.request, edit.application)
