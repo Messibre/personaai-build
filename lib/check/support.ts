@@ -1,4 +1,5 @@
 import type { Removed } from "@/lib/schemas/tailor"
+import { matches, tellsTheFacts } from "./align"
 import { hasHiddenCharacters, markNames, numberSupported, plainText, sameAmount, tokenize, type NumberToken, type Token, type WordToken } from "./tokens"
 import {
   BUILD_KEY,
@@ -6,14 +7,13 @@ import {
   CHOICE_VERBS,
   KIND_WORDS,
   LIMITERS,
-  NEGATION_SUPPORT,
   NEGATORS,
   PEOPLE_WITH,
   REMOVING_VERBS,
   ROLE_NOUNS,
   SHRINKING_PREFIXES,
   STRONG_VERBS,
-  narrowerOf,
+  TITLE_WORDS,
 } from "./words"
 
 export interface SupportFact {
@@ -73,7 +73,6 @@ const CONFLICTS: Record<string, readonly string[]> = {
 
 const isBreak = (token: Token | undefined, marks: string) => token?.type === "break" && marks.includes(token.text)
 const isWord = (token: Token | undefined, ...texts: string[]) => token?.type === "word" && texts.includes(token.text)
-const overlaps = (a: ReadonlySet<string>, b: ReadonlySet<string>) => [...a].some((key) => b.has(key))
 
 /** A change needs its "from ... to ...": "from" alone, as in "data from clinics", does not put anything on a losing side. */
 function startsFromScope(tokens: readonly Token[], index: number): boolean {
@@ -162,14 +161,6 @@ function splitClauses(tokens: readonly Token[]): Token[][] {
     else out[out.length - 1].push(token)
   }
   return out.filter((clause) => clause.length > 0)
-}
-
-const matches = (word: WordToken, fact: WordToken): boolean => {
-  if (Object.hasOwn(STRONG_VERBS, word.text)) return STRONG_VERBS[word.text].includes(fact.text)
-  if (Object.hasOwn(NEGATION_SUPPORT, word.text)) return NEGATION_SUPPORT[word.text].includes(fact.text)
-  if (overlaps(word.keys, fact.keys)) return true
-  const narrower = narrowerOf(word.text)
-  return narrower !== undefined && overlaps(narrower, fact.keys)
 }
 
 const problem = (reason: Problem["reason"], detail?: string): Problem => ({ reason, ...(detail ? { detail } : {}) })
@@ -504,14 +495,19 @@ function wronglyJoined(sentence: Clause, supports: ReadonlyMap<Placed, readonly 
   return null
 }
 
+/** Jobs, without the ones that are a rank ("chief", "founder", "professor"). */
+const LABEL_ROLES = new Set([...ROLE_NOUNS].filter((word) => !/^(?:c.o|chief|founder|cofounder|owner|head|vp|president|partner|expert|professor|author)$/.test(word)))
 const JOB_CLAIM = ["at", "as", "was", "were", "been", "had", "has", "have", "from", "by"]
-const RISKY_TITLE = /\d|\b(?:winner|winning|award|prize|phd|doctorate|million|billion|billionaire|millionaire|founder|founding|owner|world|best|top|former|ex)\b/i
 
-/** The posting's title without the employer: "Staff Engineer at Acme" gives "Staff Engineer". Empty when it is not a plain job title. */
+/**
+ * The posting's title without the employer: "Staff Engineer at Acme" gives "Staff Engineer". The browser sends
+ * the title, so it has to be made of plain words for a job. A company, a prize or a rank gives an empty label.
+ */
 export function plainJobTitle(title: string): string {
-  const first = plainText(title).split(/\s+(?:at|@|for|with|in|-)\s+|[,|:(/@]/i)[0].trim()
-  const last = first.replace(/\s+(?:I{1,3}|IV|V)$/, "").split(" ").at(-1)?.toLowerCase() ?? ""
-  return first && first.split(" ").length <= 6 && ROLE_NOUNS.has(last) && !RISKY_TITLE.test(first) ? first : ""
+  const first = plainText(title).split(/\s+(?:at|@|for|with|in|-)\s+|[,|:(@]/i)[0].trim()
+  const words = first.replace(/\s+(?:I{1,3}|IV|V)$/, "").toLowerCase().split(/[\s/-]+/)
+  const known = words.length <= 6 && words.every((word) => TITLE_WORDS.has(word) || LABEL_ROLES.has(word))
+  return known && LABEL_ROLES.has(words.at(-1) ?? "") ? first : ""
 }
 
 function checkNamePlaces(clause: Clause, kinds: readonly string[]): Problem | null {
@@ -607,7 +603,10 @@ export function findProblem(text: string, facts: readonly SupportFact[], names: 
     }
   }
 
-  return claims > 0 ? null : problem("unsupported")
+  if (claims === 0) return problem("unsupported")
+  // The checks above name what is wrong. This one decides: what does not line up with a fact is refused.
+  const kinds = known.map(([, kind]) => kind)
+  return tellsTheFacts(text, markNames(text, known.map(([name]) => name)), kinds, facts) ? null : problem("changed_meaning")
 }
 
 function limitersWord(clause: Clause, kept: ReadonlySet<number>): string | undefined {

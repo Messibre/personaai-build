@@ -93,6 +93,36 @@ export const STRONG_VERBS: Record<string, readonly string[]> = {
   authored: ["authored", "wrote", "written", "writing"],
 }
 
+/** Something went wrong, was taken back or was not real. A sentence that uses such a fact must say so. */
+export const UNDOING = new Set(
+  (
+    "failed fail fails failing failure unsuccessful unsuccessfully cancelled canceled cancellation refused forgot rejected declined denied withdrew withdrawn " +
+    "reverted scrapped shelved discontinued recalled postponed delayed crashed broke broken lost missed dropped invalid wrong incorrect false " +
+    "fake stolen copied plagiarized hoped supposed intended meant asked told wanted offered invited promised agreed threatened pretended dreamed " +
+    "allegedly mistaken mistakenly accidentally test trial practice practise benchmark theory synthetic dummy pilot pretend unable impossible illegal unlicensed expired"
+  ).split(" "),
+)
+
+/** "Awarded a grant" in a bullet is what happened to the person. It could be either, so it is never told as "I awarded". */
+export const PASSIVE_STARTS = new Set("awarded given offered granted named elected appointed told honored honoured".split(" "))
+/** The same for "Asked to manage" and "Selected for a talk", but "Asked 40 patients" is what the person did. */
+export const PASSIVE_BEFORE_LINK = new Set(
+  "asked invited hired nominated promoted selected chosen shortlisted featured accepted admitted certified licensed recognized recognised trained supervised mentored sponsored funded fired paid".split(" "),
+)
+
+/** Plain words for a job. A title from a posting may stand in the tagline only when it is made of nothing else. */
+export const TITLE_WORDS = new Set(
+  (
+    "junior senior staff lead principal graduate trainee intern entry level mid of and " +
+    "software frontend backend fullstack front end back full stack web mobile ios android cloud data machine learning ml ai platform infrastructure " +
+    "devops site reliability security network systems system embedded hardware firmware game graphics ui ux user interface experience product design " +
+    "visual interaction brand graphic motion content technical support customer success sales marketing growth finance financial business operations " +
+    "project program programme research quality assurance qa test automation database solutions sound video film music office legal clinical medical " +
+    "mechanical electrical civil chemical structural environmental industrial process manufacturing primary secondary school english science math maths " +
+    "tools tooling visualization visualisation analytics accessibility community social media event events travel"
+  ).split(" "),
+)
+
 /** Two words support each other when they share a group. */
 const SYNONYMS: readonly string[] = [
   "build create make develop implement write code program construct",
@@ -257,7 +287,7 @@ const IRREGULAR: Record<string, string> = Object.fromEntries(
 )
 
 /** Endings that look like grammar but are part of the word, or that would join words with different meanings. */
-const WHOLE = new Set(
+export const WHOLE = new Set(
   (
     "engineering engineered during string bring thing nothing something spring king ring sing evening morning news process access business " +
     "across address analysis series species daily hardly nearly barely early only family reply apply supply assembly monthly weekly yearly " +

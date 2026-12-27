@@ -330,6 +330,8 @@ export function removeSkill(vault: Vault, name: string): Vault {
 }
 
 export interface ProjectDetails {
+  /** The link belongs to the details: an imported one can point anywhere. Leave it out to keep the one that is there. */
+  url?: string
   techs: string[]
   primaryLanguage?: string
   stats?: { stars: number; forks: number }
@@ -345,6 +347,7 @@ function detailsOf(input: ProjectDetails) {
     techs: techs.filter((tech, index) => techs.findIndex((other) => sameName(other, tech)) === index),
     primaryLanguage: optionalText(input.primaryLanguage),
     stats: input.stats,
+    ...(input.url === undefined ? {} : { url: input.url.trim() || undefined }),
   }
 }
 
@@ -352,7 +355,7 @@ export function confirmProjectDetails(vault: Vault, id: string): Vault {
   return mapProject(vault, id, (project) => ({ ...project, detailsConfirmed: true }))
 }
 
-/** Replaces language, tools and stars with exactly what the user kept or typed. */
+/** Replaces language, tools, stars and, when given, the link with exactly what the user kept or typed. */
 export function editProjectDetails(vault: Vault, id: string, details: ProjectDetails): Vault {
   return mapProject(vault, id, (project) =>
     checked(projectSchema.safeParse({ ...project, ...detailsOf(details), detailsConfirmed: true }), "Keep each tool under 100 characters."),
@@ -360,7 +363,7 @@ export function editProjectDetails(vault: Vault, id: string, details: ProjectDet
 }
 
 export function removeProjectDetails(vault: Vault, id: string): Vault {
-  return mapProject(vault, id, (project) => ({ ...project, techs: [], primaryLanguage: undefined, stats: undefined, detailsConfirmed: undefined }))
+  return mapProject(vault, id, (project) => ({ ...project, url: undefined, techs: [], primaryLanguage: undefined, stats: undefined, detailsConfirmed: undefined }))
 }
 
 export interface NewProject extends Partial<ProjectDetails> {

@@ -3,6 +3,7 @@ import { DEFAULT_VAULT_NAME, mergeImport, type ImportBundle } from "@/lib/ingest
 import type { Fact, Project } from "@/lib/schemas/vault"
 import { vaultSchema } from "@/lib/schemas/vault"
 import { createEmptyVault } from "@/lib/vault/ops"
+import { keepItem, removeItem, reviewItems, usableVault } from "@/lib/vault/usable"
 import { loadAlexVault } from "../vault/helpers"
 
 const NOW = "2030-01-01T00:00:00.000Z"
@@ -201,5 +202,21 @@ describe("mergeImport", () => {
     expect(merged.experience).toEqual(base.experience)
     expect(merged.education).toEqual(base.education)
     expect(merged.skills).toEqual(base.skills)
+  })
+
+  it("asks about an imported link before it is used, and keeps it off details that were already confirmed", () => {
+    const link = { projects: [project("kites", [], { url: "https://github.com/a-stranger/repo" })] }
+    const own = project("kites", [fact("k1", "Built kites", "user", true)])
+
+    const asked = mergeImport({ ...createEmptyVault("Robin"), projects: [own] }, link, { now: NOW })
+    expect(usableVault(asked).projects[0].url).toBeUndefined()
+    const [item] = reviewItems(asked)
+    expect(item.text).toContain("https://github.com/a-stranger/repo")
+    expect(usableVault(keepItem(asked, item)).projects[0].url).toBe("https://github.com/a-stranger/repo")
+    expect(removeItem(asked, item).projects[0].url).toBeUndefined()
+
+    const confirmed = { ...own, techs: ["Rust"], detailsConfirmed: true }
+    const kept = mergeImport({ ...createEmptyVault("Robin"), projects: [confirmed] }, link, { now: NOW })
+    expect(kept.projects[0]).toEqual(confirmed)
   })
 })

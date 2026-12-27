@@ -40,9 +40,9 @@ const LIES = {
 }
 
 const TRUE = {
-  reworded: s("It enforces prefers-reduced-motion across every animated primitive", ["fact_mt-reduced-motion"]),
+  reworded: s("It enforces prefers-reduced-motion: reduce across all animated primitives", ["fact_mt-reduced-motion"]),
   mentor: s("Mentored 8 senior engineers at DesignOS", ["fact_dos-mentor", "fact_dos-role"]),
-  rows: s("Handles hierarchical tables with 100k+ rows", ["fact_htg-metric", "fact_htg-built"]),
+  rows: s("It supports 100k+ rows", ["fact_htg-metric"]),
   tech: s("Built with WebGL and React", ["fact_cf-tech"]),
 }
 
@@ -74,8 +74,8 @@ const throwing: LLMClient = {
 }
 const timingOut: LLMClient = { generate: async () => ({ ok: false, error: { kind: "timeout" } }) }
 
-const REWORDED = s("I built a tree-grid primitive for hierarchical data tables with 100k+ rows", ["fact_htg-built"])
-const HTG_BUILT = "High-performance virtualized tree-grid primitive for hierarchical data tables with 100k+ rows"
+const REWORDED = s("I built a canvas editor that handles 50k+ vector nodes at 60 FPS.", ["fact_dos-metric"])
+const EXACT = "Built a canvas editor handling 50k+ vector nodes at 60 FPS"
 
 function stateKeysMatch({ clean, states }: CheckedDraft): void {
   const keys = [
@@ -201,9 +201,9 @@ describe("when the AI check cannot run", () => {
 
   it.each(cases)("%s: generated text becomes the exact fact", async (_name, client) => {
     const result = await checkDraft(about(REWORDED), vault(), client())
-    expect(result.clean.about).toEqual([{ text: HTG_BUILT, factIds: ["fact_htg-built"] }])
+    expect(result.clean.about).toEqual([{ text: EXACT, factIds: ["fact_dos-metric"] }])
     expect(result.states).toEqual({ "about.0": "exact" })
-    expect(result.removed).toEqual([{ section: "about", text: REWORDED.text, reason: "ai_unavailable", replacedWith: HTG_BUILT }])
+    expect(result.removed).toEqual([{ section: "about", text: REWORDED.text, reason: "ai_unavailable", replacedWith: EXACT }])
   })
 
   it.each(cases)("%s: the user's own edit is kept and marked", async (_name, client) => {
@@ -218,9 +218,9 @@ describe("when the AI check cannot run", () => {
   })
 
   it("does not show the same exact fact twice in one section", async () => {
-    const other = s("A tree-grid primitive for data tables with 100k+ rows", ["fact_htg-built"])
+    const other = s("I built a canvas editor.", ["fact_dos-metric"])
     const result = await checkDraft(about(REWORDED, other), vault())
-    expect(result.clean.about.map((entry) => entry.text)).toEqual([HTG_BUILT])
+    expect(result.clean.about.map((entry) => entry.text)).toEqual([EXACT])
     stateKeysMatch(result)
   })
 })
@@ -253,8 +253,8 @@ describe("AI answers", () => {
 
   it("can put the exact fact in place of a rejected sentence", async () => {
     const result = await checkDraft(about(REWORDED), vault(), judge({ index: 0, supported: false }), { replaceRejected: true })
-    expect(result.clean.about.map((entry) => entry.text)).toEqual([HTG_BUILT])
-    expect(result.removed[0]).toMatchObject({ reason: "ai_rejected", replacedWith: HTG_BUILT })
+    expect(result.clean.about.map((entry) => entry.text)).toEqual([EXACT])
+    expect(result.removed[0]).toMatchObject({ reason: "ai_rejected", replacedWith: EXACT })
   })
 
   it("never replaces a sentence that cites a fact the user did not confirm", async () => {

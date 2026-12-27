@@ -84,7 +84,8 @@ function formatDates(start: string | undefined, end: string | undefined): string
   const from = clean(start)
   const to = clean(end)
   if (from && to) return `${from} - ${to}`
-  if (from) return `${from} - Present`
+  // A missing end means "not told". It never becomes "Present".
+  if (from) return `From ${from}`
   if (to) return to
   return undefined
 }
@@ -148,7 +149,8 @@ export function buildResumeModel({ vault: whole, draft, job, picks }: BuildResum
   const education: ResumeEducation[] = vault.education.map((item) => ({
     institution: clean(item.institution),
     degree: clean(item.degree) || undefined,
-    dates: formatDates(item.start, item.end),
+    // One year is enough for a school. "From" would say the study goes on.
+    dates: item.start && item.end ? formatDates(item.start, item.end) : clean(item.start) || clean(item.end) || undefined,
   }))
 
   return {

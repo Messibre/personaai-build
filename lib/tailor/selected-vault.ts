@@ -9,6 +9,7 @@ export function selectedVault(vault: Vault, selection: ContentSelection): Vault 
     github: selection.github ? vault.github : undefined,
     person: {
       name: vault.person.name,
+      ...(vault.person.nameConfirmed === undefined ? {} : { nameConfirmed: vault.person.nameConfirmed }),
       ...(selection.contacts.includes("email") && vault.person.email ? { email: vault.person.email } : {}),
       links: vault.person.links.filter((link) => selection.contacts.includes(link)),
     },

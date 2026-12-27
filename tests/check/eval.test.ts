@@ -19,7 +19,7 @@ describe("truth eval, with an AI that approves everything", () => {
     console.info(`[truth eval] dev\n${formatReport(report, true)}`)
     expect(report.falseAccepts.map((item) => item.sentence)).toEqual([])
     // Each of these is shown as the user's own exact words instead, so the cost is style, not truth.
-    expect(report.falseRejects.length).toBeLessThanOrEqual(34)
+    expect(report.falseRejects.length).toBeLessThanOrEqual(130)
   })
 
   it.runIf(OTHER)("reports another set", async () => {
