@@ -57,9 +57,9 @@ describe("the status of a page", () => {
   })
 
   it("knows if the address shows this version", () => {
-    expect(showsSamePage({ buildId: "abc123" }, "<meta content=abc123>")).toBe(true)
-    expect(showsSamePage({ buildId: "abc123" }, "<meta content=def456>")).toBe(false)
-    expect(showsSamePage({}, "<p>Page</p>")).toBe(false)
+    expect(showsSamePage({ buildId: "abc123" }, { buildId: "abc123" })).toBe(true)
+    expect(showsSamePage({ buildId: "abc123" }, { buildId: "def456" })).toBe(false)
+    expect(showsSamePage({}, { buildId: "abc123" })).toBe(false)
   })
 })
 

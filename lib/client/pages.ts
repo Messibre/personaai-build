@@ -42,8 +42,8 @@ export function previewPage(applicationId: string, indexable?: boolean, signal?:
   return request<PagePreview>("/api/pages/preview", { method: "POST", body: { applicationId, ...(indexable === undefined ? {} : { indexable }) }, signal })
 }
 
-/** The build id is a hash of the page, printed inside it. So the same id means the same page. */
-export const showsSamePage = (page: Pick<PageView, "buildId">, html: string) => Boolean(page.buildId) && html.includes(page.buildId ?? "")
+/** The build id is a hash of the page. So the same id means the same page. */
+export const showsSamePage = (page: Pick<PageView, "buildId">, preview: Pick<PagePreview, "buildId">) => page.buildId === preview.buildId
 
 export async function loadPages(signal?: AbortSignal): Promise<{ pages: PageView[]; warning?: string }> {
   return request("/api/pages", { signal })

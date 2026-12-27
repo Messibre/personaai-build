@@ -44,7 +44,7 @@ export function PageLine({ applicationId, applicationVersion, blocked, beforeLea
     const stop = new AbortController()
     // A saved change does not always change the page. The page itself is the only sure answer.
     previewPage(applicationId, undefined, stop.signal).then(
-      ({ html }) => !stop.signal.aborted && setFreshness(showsSamePage(page, html) ? "same" : "older"),
+      (preview) => !stop.signal.aborted && setFreshness(showsSamePage(page, preview) ? "same" : "older"),
       (error: unknown) => {
         const failure: RequestFailure = asFailure(error)
         if (!stop.signal.aborted) setFreshness(["facts_changed", "not_checked"].includes(failure.code) ? "older" : "unknown")

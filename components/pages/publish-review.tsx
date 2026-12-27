@@ -212,7 +212,7 @@ function ReviewScreen({ job, page: firstPage, preview: firstPreview, refused, ba
   }
 
   const online = page?.status === "live"
-  const current = online && showsSamePage(page, preview.html)
+  const current = online && showsSamePage(page, preview)
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-10">
       {failure?.code === "preview_changed" && (
