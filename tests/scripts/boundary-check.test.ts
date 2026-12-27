@@ -49,6 +49,18 @@ describe("Boundary Checks", () => {
       expect(violations[0].message).toContain("Outbound fetch call");
     });
 
+    it("allows the published page check in lib/publish/vercel.ts only, and only in that exact form", () => {
+      fs.mkdirSync(path.join(tempDir, "lib", "publish"), { recursive: true });
+      const allowed = `const open = (pageAddress, init) => fetch(pageAddress, init);`;
+      fs.writeFileSync(path.join(tempDir, "lib", "publish", "vercel.ts"), allowed);
+      expect(runBoundaryChecks(tempDir)).toEqual([]);
+
+      fs.writeFileSync(path.join(tempDir, "lib", "publish", "service.ts"), allowed);
+      fs.writeFileSync(path.join(tempDir, "lib", "publish", "vercel.ts"), `const open = (userUrl, init) => fetch(userUrl, init);`);
+      const violations = runBoundaryChecks(tempDir);
+      expect(violations.map((violation) => violation.file).sort()).toEqual(["lib/publish/service.ts", "lib/publish/vercel.ts"]);
+    });
+
     it("allows internal relative /api/ fetch calls", () => {
       const safeFile = path.join(tempDir, "app", "api", "test", "client.ts");
       fs.writeFileSync(
