@@ -80,6 +80,19 @@ describe.each([["files", useFiles], ["Upstash", useUpstash]])("vault routes on %
     expect((await open(vault.id)).status).toBe(404)
   })
 
+  it("does not swap work that is open for other work without asking", async () => {
+    const [mine, theirs] = [await newVault("Alex Chen"), await newVault("Someone Else")]
+    const send = (secret: string, replace?: boolean) => openSession(apiRequest("/api/session", "POST", { cookie: mine.cookie, body: { secret, replace } }))
+    const refused = await send(theirs.secret)
+    expect([refused.status, refused.headers.get("set-cookie"), (await refused.json()).code]).toEqual([409, null, "other_work_open"])
+    expect((await (await getVault(mine.cookie)).json()).vault.person.name).toBe("Alex Chen")
+
+    expect((await send(mine.secret)).status).toBe(200)
+    const agreed = await openSession(apiRequest("/api/session", "POST", { cookie: mine.cookie, body: { secret: theirs.secret, replace: true } }))
+    expect(agreed.status).toBe(200)
+    expect((await (await getVault(cookieOf(agreed))).json()).vault.person.name).toBe("Someone Else")
+  })
+
   it("opens an old link once more, moves the vault, and says that the link is old", async () => {
     const old = await putLegacy()
     const opened = await open(old.id)
