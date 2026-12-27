@@ -32,9 +32,9 @@ const VIEWPORTS: { id: ViewportSize; label: string; icon: typeof Monitor; width:
 ]
 
 // Script injected into the iframe to enable editing and intercept external navigation
-function getEditorScript(): string {
+function getEditorScript(nonce: string): string {
   return `
-<script>
+<script nonce="${nonce}">
 (function() {
   var editMode = false;
   var targetImg = null;
@@ -59,6 +59,7 @@ function getEditorScript(): string {
 
   // ─── Message bridge ───────────────────────────────────────────────────────
   window.addEventListener('message', function(e) {
+    if (e.source !== window.parent) return;
     if (e.data.type === 'TOGGLE_EDIT') {
       editMode = e.data.enabled;
       toggleEditMode(editMode);
@@ -241,6 +242,8 @@ function getEditorScript(): string {
 })();
 <\/script>
 <style>
+  /* The entrance animations do not run here, so show what they would reveal. */
+  .reveal, .reveal-left, .reveal-right, .reveal-scale, .hero-anim { opacity: 1 !important; transform: none !important; }
   body.persona-edit-mode [contenteditable="true"] {
     transition: outline 0.15s ease;
   }
@@ -272,8 +275,10 @@ export function PortfolioEditor({ html, onHtmlChange, templateName }: PortfolioE
 
   const currentViewport = VIEWPORTS.find((v) => v.id === viewport)!
 
-  // Inject editor script
-  const editorHtml = html.replace("</body>", getEditorScript() + "</body>")
+  // The preview follows the script rules of this page, so only a script with this page's nonce runs in it.
+  // The template's own animations do not run here. All text is visible without them.
+  const [nonce] = useState(() => (typeof document === "undefined" ? "" : (document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce ?? "")))
+  const editorHtml = html.replace("</body>", () => getEditorScript(nonce) + "</body>")
 
   // Auto-size iframe height based on viewport height
   useEffect(() => {
@@ -307,9 +312,10 @@ export function PortfolioEditor({ html, onHtmlChange, templateName }: PortfolioE
 
   useEffect(() => {
     function handleMessage(e: MessageEvent) {
-      if (e.data.type === "HTML_UPDATED" && e.data.html) onHtmlChange(e.data.html)
+      if (e.source !== iframeRef.current?.contentWindow || typeof e.data !== "object" || e.data === null) return
+      if (e.data.type === "HTML_UPDATED" && typeof e.data.html === "string" && e.data.html) onHtmlChange(e.data.html)
       if (e.data.type === "REQUEST_IMAGE_UPLOAD") fileInputRef.current?.click()
-      if (e.data.type === "OPEN_LINK" && e.data.href) {
+      if (e.data.type === "OPEN_LINK" && typeof e.data.href === "string") {
         // Open external links from the portfolio in a new tab safely
         const href: string = e.data.href
         if (href.startsWith("http://") || href.startsWith("https://") || href.startsWith("//")) {
@@ -418,7 +424,7 @@ export function PortfolioEditor({ html, onHtmlChange, templateName }: PortfolioE
               title="Portfolio preview"
               className="w-full border-0 bg-white"
               style={{ height: `${iframeHeight}px` }}
-              sandbox="allow-scripts allow-same-origin"
+              sandbox="allow-scripts"
             />
           </div>
         </div>
@@ -563,7 +569,7 @@ export function PortfolioEditor({ html, onHtmlChange, templateName }: PortfolioE
               title={`Portfolio preview — ${templateName || "portfolio"}`}
               className="w-full border-0 bg-white block"
               style={{ height: `${iframeHeight}px` }}
-              sandbox="allow-scripts allow-same-origin"
+              sandbox="allow-scripts"
             />
           </div>
         </div>

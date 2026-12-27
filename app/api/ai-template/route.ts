@@ -1,7 +1,12 @@
-import { ONE_MINUTE_MS, withGuards } from "@/lib/security/guard"
+import { legacyEnabled } from "@/lib/security/deployment"
+import { ONE_MINUTE_MS, whenEnabled, withGuards } from "@/lib/security/guard"
 import { buildPortfolioHtml } from "@/lib/templates"
 import type { AIProject, SocialLinks, PortfolioConfig, ColorScheme, SectionId, TemplateStyle, GitHubProfile, GitHubRepo } from "@/lib/types"
 import { getLLMClient } from "@/lib/llm"
+import { isRecord, readJsonBody } from "@/lib/api/read-json"
+
+// The payload carries a base64 photo, so allow more than the 1 MB default.
+const MAX_BODY_BYTES = 8 * 1024 * 1024
 
 // The design config AI picks from
 interface AIDesignConfig {
@@ -107,11 +112,14 @@ function buildSyntheticRepos(projects: AIProject[]): GitHubRepo[] {
   }))
 }
 
-export const POST = withGuards(handlePost, { route: "ai-template", max: 5, windowMs: ONE_MINUTE_MS })
+export const POST = whenEnabled(legacyEnabled, withGuards(handlePost, { route: "ai-template", max: 5, windowMs: ONE_MINUTE_MS }))
 
 async function handlePost(request: Request): Promise<Response> {
   try {
-    const data: AITemplateRequest = await request.json()
+    const body = await readJsonBody(request, MAX_BODY_BYTES)
+    if (!body.ok) return body.response
+    if (!isRecord(body.data)) return Response.json({ error: "Request body must be a JSON object." }, { status: 400 })
+    const data = body.data as unknown as AITemplateRequest
     const { targetRole, name, aboutMe, heroTagline, projects, skills, colorScheme, refinementPrompt, currentTemplate, currentColorScheme } = data
 
     if (!name?.trim()) {
@@ -226,7 +234,7 @@ Output ONLY this JSON (no markdown, no backticks, no extra text):
       },
     })
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to generate template"
-    return Response.json({ error: message }, { status: 500 })
+    console.error("[ai-template] failed error=" + (err instanceof Error ? err.name : "unknown"))
+    return Response.json({ error: "Failed to generate template. Please try again." }, { status: 500 })
   }
 }
