@@ -6,7 +6,7 @@ import { COLOR_SCHEMES, TEMPLATE_OPTIONS, type ColorScheme } from "@/lib/types"
 export const GET = withRateLimit(async (request: Request) => {
   const params = new URL(request.url).searchParams
   const template = TEMPLATE_OPTIONS.find((option) => option.id === params.get("template"))
-  const color = params.get("color") ?? "ocean"
+  const color = params.get("colorScheme") ?? "ocean"
   if (!template || !Object.hasOwn(COLOR_SCHEMES, color)) return Response.json({ error: "Unknown template or color." }, { status: 400 })
   const html = buildPortfolioHtml(templatePreviewData(template.id, color as ColorScheme))
   return new Response(html, { headers: {

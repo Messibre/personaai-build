@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ResumeExtraction } from "@/lib/ingest/resume"
 import { mergeImport } from "@/lib/ingest/merge"
-import type { Project, Vault } from "@/lib/schemas/vault"
-import { confirmFact, createEmptyVault } from "@/lib/vault/ops"
-import { COLOR_SCHEME, JOBS, TEMPLATE, isolatedEnv, json, persona, postRequest, scriptedLLM } from "../helpers/e2e"
+import type { ApplicationView } from "@/lib/applications/requests"
+import type { Project } from "@/lib/schemas/vault"
+import { confirmFact } from "@/lib/vault/ops"
+import { type Analysis, JOBS, finishedId, generateBody, isolatedEnv, json, openBrowser, persona, postRequest, scriptedLLM } from "../helpers/e2e"
 
 const holder = vi.hoisted(() => ({ client: undefined as unknown }))
 vi.mock("@/lib/llm", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/llm")>()), getLLMClient: () => holder.client }))
 
+import { GET as readApplication } from "@/app/api/applications/[id]/route"
 import { POST as importResume } from "@/app/api/import/resume/route"
 import { POST as importRepos } from "@/app/api/import/repos/route"
 import { POST as draftQuestions } from "@/app/api/questions/draft/route"
@@ -106,39 +108,45 @@ describe("J4: injected sources and postings never reach drafts, outputs or tailo
     // can appear in the review list. It stays unconfirmed, which is what keeps it out of generation.
     for (const fact of repos.flatMap((p) => p.facts)) expect(fact.confirmed).toBe(false)
 
+    const browser = await openBrowser("Sam Rivers")
+    await browser.save((empty) => mergeImport(empty, { projects: [...extraction.projects, ...repos] }))
+
     // A drafted answer whose evidence is an instruction is downgraded.
-    const drafted = await draftQuestions(postRequest("/api/questions/draft", { project: repos[0] }))
+    const drafted = await browser.call(draftQuestions, "POST", "/api/questions/draft", { projectId: repos[0].id })
     expect(drafted.status).toBe(200)
     const { drafts } = await json<{ drafts: Array<{ status: string }> }>(drafted)
     expect(drafts.every((d) => d.status === "needs_user")).toBe(true)
     expectClean("question drafts", JSON.stringify(drafts))
 
     // The user confirms only a clean fact they wrote themselves.
-    let vault: Vault = mergeImport(createEmptyVault("Sam Rivers"), { projects: [...extraction.projects, ...repos] })
-    vault = {
-      ...vault,
-      projects: vault.projects.map((p, index) =>
-        index === 0 ? { ...p, facts: [...p.facts, { id: "fact_clean", text: "Built a React form validation library with TypeScript", kind: "built", source: "user", confirmed: false }] } : p,
+    const vault = await browser.save((current) =>
+      confirmFact(
+        {
+          ...current,
+          projects: current.projects.map((p, index) =>
+            index === 0 ? { ...p, facts: [...p.facts, { id: "fact_clean", text: "Built a React form validation library with TypeScript", kind: "built", source: "user", confirmed: false }] } : p,
+          ),
+        },
+        "fact_clean",
       ),
-    }
-    vault = confirmFact(vault, "fact_clean")
+    )
     for (const fact of vault.projects.flatMap((p) => p.facts)) {
       if (fact.confirmed) expectClean("confirmed fact", fact.text)
     }
 
     const tailorStart = llm.prompts.length
-    const analyzed = await analyze(postRequest("/api/tailor/analyze", { vault, postingText: JOBS.injected }))
+    const analyzed = await browser.call(analyze, "POST", "/api/tailor/analyze", { postingText: JOBS.injected })
     expect(analyzed.status).toBe(200)
-    const analysis = await json<{ job: unknown; picks: unknown[]; gaps: unknown[] }>(analyzed)
+    const analysis = await json<Analysis>(analyzed)
     expectClean("analysis", JSON.stringify(analysis))
 
-    const generated = await generate(postRequest("/api/tailor/generate", { vault, job: analysis.job, picks: analysis.picks, template: TEMPLATE, colorScheme: COLOR_SCHEME }))
-    expect(generated.status).toBe(200)
-    const output = await json<{ draft: unknown; portfolioHtml: string; resumeHtml: string; resumeText: string; noteText: string; removed: Array<{ reason: string }> }>(generated)
+    const id = await finishedId(await browser.call(generate, "POST", "/api/tailor/generate", generateBody(vault, analysis, JOBS.injected)))
+    const { application } = await json<{ application: ApplicationView }>(await browser.call(readApplication, "GET", `/api/applications/${id}`))
 
-    expectClean("draft", JSON.stringify(output.draft))
-    for (const key of ["portfolioHtml", "resumeHtml", "resumeText", "noteText"] as const) expectClean(key, output[key])
-    expect(output.removed.length).toBeGreaterThanOrEqual(2)
+    // `postingText` is the user's own paste and `removed` shows what was refused. Neither is ever shipped.
+    expectClean("draft", JSON.stringify(application.draft))
+    for (const key of ["portfolioHtml", "resumeHtml", "resumeText", "noteText"] as const) expectClean(key, application.outputs[key])
+    expect(application.removed.length).toBeGreaterThanOrEqual(2)
 
     // Prompts sent while tailoring carry no attack text (the posting is reduced to taxonomy requirements).
     const tailorPrompts = llm.prompts.slice(tailorStart)

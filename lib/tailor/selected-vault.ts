@@ -1,7 +1,7 @@
 import type { ContentSelection } from "@/lib/schemas/tailoring-preferences"
 import type { Vault } from "@/lib/schemas/vault"
 
-/** The vault reduced to what the user chose to include. Shared by the browser and the publish route. */
+/** The vault reduced to what the user chose to include. It can still hold unconfirmed items: outputs use outputVault. */
 export function selectedVault(vault: Vault, selection: ContentSelection): Vault {
   return {
     ...vault,

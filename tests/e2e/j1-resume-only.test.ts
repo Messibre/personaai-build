@@ -1,15 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ResumeExtraction } from "@/lib/ingest/resume"
 import { mergeImport } from "@/lib/ingest/merge"
-import type { Vault } from "@/lib/schemas/vault"
-import { recordApplication } from "@/lib/vault/applications"
-import { confirmFact, createEmptyVault } from "@/lib/vault/ops"
-import { COLOR_SCHEME, JOBS, TEMPLATE, confirmedFactIds, draftSentences, isolatedEnv, json, postRequest, scriptedLLM, vaultRequest, visibleText } from "../helpers/e2e"
+import type { ApplicationView } from "@/lib/applications/requests"
+import type { ApplicationSummary } from "@/lib/schemas/application"
+import { confirmFact } from "@/lib/vault/ops"
+import { type Analysis, JOBS, confirmDetails, confirmedFactIds, draftSentences, finishedId, generateBody, isolatedEnv, json, openBrowser, postRequest, scriptedLLM, visibleText } from "../helpers/e2e"
 
 const holder = vi.hoisted(() => ({ client: undefined as unknown }))
 vi.mock("@/lib/llm", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/llm")>()), getLLMClient: () => holder.client }))
 
-import { GET as getVault, PUT as putVault } from "@/app/api/vault/[id]/route"
+import { GET as listApplications } from "@/app/api/applications/route"
+import { GET as readApplication } from "@/app/api/applications/[id]/route"
 import { POST as importResume } from "@/app/api/import/resume/route"
 import { POST as analyze } from "@/app/api/tailor/analyze/route"
 import { POST as generate } from "@/app/api/tailor/generate/route"
@@ -68,15 +69,12 @@ describe("J1: resume only, from empty vault to tailored output and back", () => 
     vi.unstubAllEnvs()
   })
 
-  it("imports, confirms, tailors, records and round-trips the vault", async () => {
+  it("imports, confirms, tailors, saves the job and finds it again", async () => {
     const llm = scriptedLLM({ resume: () => JSON.stringify(EXTRACTION) })
     holder.client = llm.client
 
-    // 1. Create the vault.
-    let vault: Vault = createEmptyVault("Dana Ortiz")
-    const created = await putVault(...vaultRequest("PUT", vault.id, vault))
-    expect(created.status).toBe(200)
-    expect(await json(created)).toEqual({ id: vault.id, updatedAt: vault.updatedAt })
+    // 1. Open a new private link.
+    const browser = await openBrowser("Dana Ortiz")
 
     // 2. Import the resume. Every fact arrives unconfirmed, with verbatim evidence.
     const imported = await importResume(postRequest("/api/import/resume", { text: RESUME }))
@@ -91,32 +89,30 @@ describe("J1: resume only, from empty vault to tailored output and back", () => 
     }
 
     // 3. Merge and confirm everything except the marker facts.
-    vault = mergeImport(vault, { experience: extraction.experience, projects: extraction.projects, skills: extraction.skills })
-    for (const fact of [...vault.experience, ...vault.projects].flatMap((owner) => owner.facts)) {
-      if (!fact.text.includes(MARKER)) vault = confirmFact(vault, fact.id)
-    }
+    const vault = await browser.save((empty) => {
+      let next = confirmDetails(mergeImport(empty, { experience: extraction.experience, projects: extraction.projects, skills: extraction.skills }))
+      for (const fact of [...next.experience, ...next.projects].flatMap((owner) => owner.facts)) {
+        if (!fact.text.includes(MARKER)) next = confirmFact(next, fact.id)
+      }
+      return next
+    })
     expect(confirmedFactIds(vault).size).toBe(4)
 
     // 4. Analyze the UX posting.
-    const analyzed = await analyze(postRequest("/api/tailor/analyze", { vault, postingText: JOBS.ux }))
+    const analyzed = await browser.call(analyze, "POST", "/api/tailor/analyze", { postingText: JOBS.ux })
     expect(analyzed.status).toBe(200)
-    const analysis = await json<{ job: { title: string; requirements: unknown[] }; gaps: unknown[]; picks: Array<{ projectId: string }> }>(analyzed)
+    const analysis = await json<Analysis>(analyzed)
     expect(analysis.job.requirements.length).toBeGreaterThanOrEqual(2)
     expect(analysis.picks.map((pick) => pick.projectId)).toEqual([vault.projects[0].id])
     expect(Array.isArray(analysis.gaps)).toBe(true)
 
-    // 5. Generate.
-    const generated = await generate(
-      postRequest("/api/tailor/generate", { vault, job: analysis.job, picks: analysis.picks, template: TEMPLATE, colorScheme: COLOR_SCHEME }),
-    )
-    expect(generated.status).toBe(200)
-    const output = await json<{
-      draft: Parameters<typeof draftSentences>[0]
-      portfolioHtml: string
-      resumeHtml: string
-      resumeText: string
-      noteText: string
-    }>(generated)
+    expect(analysis.unconfirmed.facts).toBe(2)
+
+    // 5. Generate. The job is saved on the server, so any later visit can read it.
+    const applicationId = await finishedId(await browser.call(generate, "POST", "/api/tailor/generate", generateBody(vault, analysis, JOBS.ux)))
+    const read = async () => (await json<{ application: ApplicationView }>(await browser.call(readApplication, "GET", `/api/applications/${applicationId}`))).application
+    const { draft, outputs: output, blocked } = await read()
+    expect(blocked).toBeNull()
 
     for (const key of ["portfolioHtml", "resumeHtml", "resumeText", "noteText"] as const) {
       expect(output[key].length, key).toBeGreaterThan(0)
@@ -127,23 +123,20 @@ describe("J1: resume only, from empty vault to tailored output and back", () => 
     }
 
     // Only confirmed content anywhere: the marker sits only on unconfirmed facts.
-    const everything = [output.portfolioHtml, output.resumeHtml, output.resumeText, output.noteText, JSON.stringify(output.draft)].join("\n")
+    const everything = [output.portfolioHtml, output.resumeHtml, output.resumeText, output.noteText, JSON.stringify(draft)].join("\n")
     expect(everything).not.toContain(MARKER)
     const tailorPrompts = llm.prompts.filter((p) => !(p.system ?? "").includes("extract structured career data"))
     expect(tailorPrompts.length).toBeGreaterThan(0)
     expect(tailorPrompts.map((p) => p.prompt).join("\n")).not.toContain(MARKER)
     const confirmed = confirmedFactIds(vault)
-    for (const sentence of draftSentences(output.draft)) {
+    for (const sentence of draftSentences(draft)) {
       for (const id of sentence.factIds) expect(confirmed.has(id)).toBe(true)
     }
 
-    // 6. Record, save and read back.
-    vault = await recordApplication(vault, { jobTitle: analysis.job.title, jobText: JOBS.ux })
-    expect(vault.applications).toHaveLength(1)
-    const saved = await putVault(...vaultRequest("PUT", vault.id, vault))
-    expect(saved.status).toBe(200)
-    const read = await getVault(...vaultRequest("GET", vault.id))
-    expect(read.status).toBe(200)
-    expect(await json(read)).toEqual(vault)
+    // 6. The job is in the list, reads back the same, and the work history itself was not touched.
+    const list = await json<{ applications: ApplicationSummary[] }>(await browser.call(listApplications, "GET", "/api/applications"))
+    expect(list.applications.map((item) => [item.id, item.jobTitle])).toEqual([[applicationId, analysis.job.title]])
+    expect(await read()).toMatchObject({ draft, outputs: output, postingText: JOBS.ux })
+    expect(await browser.vault()).toEqual(vault)
   })
 })
