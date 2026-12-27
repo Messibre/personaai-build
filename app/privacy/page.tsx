@@ -114,7 +114,7 @@ export default function PrivacyPage() {
             <p>Settings gives you one file with your saved work, your jobs and your pages.</p>
           </PublicRow>
           <PublicRow title="Delete" level={3}>
-            <p>You can delete one job, or all your work at once. When you delete everything, you choose whether your public pages are taken down too. If you leave them online, we keep only their addresses, so that the owner of this site can still take them down. A deletion cannot be undone.</p>
+            <p>You can delete one job, or all your work at once. When you delete everything, you choose whether your public pages are taken down too. If you leave them online, we keep only their addresses, so that the owner of this site can still take them down. For one hour we also keep a hash of an internal number, so that a slow tab cannot bring your work back. A deletion cannot be undone.</p>
             <p>You need your private link, or a browser that still opens your work. Without it we cannot tell which work is yours.</p>
           </PublicRow>
           <p className="border-t pt-5">
