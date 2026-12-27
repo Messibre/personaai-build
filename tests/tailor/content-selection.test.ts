@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { selectedVault } from "@/components/tailor/content-selection"
+import { selectedVault } from "@/lib/tailor/selected-vault"
 import { createVaultUpdateQueue } from "@/lib/vault/update-queue"
 import { loadAlexVault } from "../rewrite/helpers"
 
