@@ -1,5 +1,5 @@
 import skillsData from "@/lib/job-match/skills.json"
-import { deterministicAnalysis, matchesFor } from "@/lib/job-match/analyzer"
+import { deterministicAnalysis, matchesFor } from "@/lib/job-match/posting-rules"
 import type { Requirement } from "@/lib/schemas/job"
 
 // Re-exported, not copied: one set of word-boundary rules for posting analysis and evidence matching.
