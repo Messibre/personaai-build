@@ -12,6 +12,9 @@ export function groupRemoved(removed: readonly Removed[]): { gone: Removed[]; re
   return { gone: once.filter((item) => !item.replacedWith), replaced: once.filter((item) => item.replacedWith) }
 }
 
+/** The server reports a project that lost all its sentences as one more entry. That is a message, not a sentence somebody wrote. */
+const EMPTY_PROJECT = /^(.+): no sentence could be backed by your confirmed facts\.$/
+
 function Reason({ item }: { item: Removed }) {
   return (
     <p className="text-sm text-muted-foreground">
@@ -31,14 +34,25 @@ export function TakenOut({ removed }: { removed: readonly Removed[] }) {
       {gone.length === 0 && <p className="text-muted-foreground">{replaced.length === 0 ? "Nothing. Every sentence that was written passed the check." : "Nothing is missing. Some sentences went back to your own words."}</p>}
       {gone.length > 0 && (
         <ul className="divide-y border-y">
-          {gone.map((item) => (
-            <li key={item.text} className="py-3">
-              <p className="font-serif leading-relaxed">
-                <SentenceText state="removed">{item.text}</SentenceText>
-              </p>
-              <Reason item={item} />
-            </li>
-          ))}
+          {gone.map((item) => {
+            const project = item.section === "project" ? EMPTY_PROJECT.exec(item.text)?.[1] : undefined
+            return (
+              <li key={item.text} className="py-3">
+                {project ? (
+                  <p>
+                    <span className="font-serif">{project}</span> is not shown, because no sentence about it passed the check.
+                  </p>
+                ) : (
+                  <>
+                    <p className="font-serif leading-relaxed">
+                      <SentenceText state="removed">{item.text}</SentenceText>
+                    </p>
+                    <Reason item={item} />
+                  </>
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
       {replaced.length > 0 && (

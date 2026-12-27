@@ -33,6 +33,8 @@ export function progressOf(page: Pick<PageView, "status" | "url">): "putting_onl
 
 export interface PagePreview {
   html: string
+  /** Names exactly this page. It is sent back, so nothing else can go online than what was shown. */
+  buildId: string
   publicInfo: PublicInfo
 }
 

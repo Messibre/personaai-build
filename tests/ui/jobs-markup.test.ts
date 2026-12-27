@@ -31,6 +31,13 @@ describe("what was taken out", () => {
     expect(renderToStaticMarkup(createElement(TakenOut, { removed: [] }))).toContain("Every sentence that was written passed the check")
   })
 
+  it("says that a project is not shown, and does not strike that message through", () => {
+    const text = "canvas-flow: no sentence could be backed by your confirmed facts."
+    const markup = renderToStaticMarkup(createElement(TakenOut, { removed: [{ section: "project", text, reason: "unsupported" }] }))
+    expect(markup).toContain("is not shown")
+    expect(markup).not.toContain(text)
+  })
+
   it("names what the job asks for and was not shown, required first", () => {
     const markup = renderToStaticMarkup(
       createElement(NotShown, {

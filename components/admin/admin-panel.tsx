@@ -163,7 +163,7 @@ function Pages({ answer, token, onChange }: PagesProps) {
   const [said, setSaid] = useState("")
   const address = useRef<HTMLInputElement>(null)
 
-  async function act(body: { action: "pause" | "resume" } | { action: "take_down"; page: string }, done: string) {
+  async function act(body: { action: "pause" | "resume" } | { action: "take_down" | "allow"; page: string }, done: string) {
     if (busy) return
     setBusy(true)
     setProblem(null)
@@ -253,7 +253,14 @@ function Pages({ answer, token, onChange }: PagesProps) {
             { title: "Changed", cell: (page) => dateText(page.updatedAt) },
             {
               title: "Action",
-              cell: (page) => (page.status === "removed" || (page.status === "taken_down" && !page.stillOnline) ? "None" : <TakeDown busy={busy} name={page.jobTitle || page.projectName} onConfirm={() => act({ action: "take_down", page: page.id }, "Taken down. The address is empty now.")} />),
+              cell: (page) => (
+                <PageAction
+                  page={page}
+                  busy={busy}
+                  onTakeDown={() => act({ action: "take_down", page: page.id }, "Taken down. The address is empty now.")}
+                  onAllow={() => act({ action: "allow", page: page.id }, "This person can publish again. The page that was taken down stays down.")}
+                />
+              ),
             },
           ]}
         />
@@ -276,6 +283,32 @@ function Pages({ answer, token, onChange }: PagesProps) {
   )
 }
 
+interface PageActionProps {
+  page: AdminPage
+  busy: boolean
+  onTakeDown: () => Promise<void>
+  onAllow: () => Promise<void>
+}
+
+function PageAction({ page, busy, onTakeDown, onAllow }: PageActionProps) {
+  const name = page.jobTitle || page.projectName
+  const down = page.status === "removed" || (page.status === "taken_down" && !page.stillOnline)
+  if (down && !page.publishingBlocked) return "None"
+  return (
+    <span className="flex flex-col items-start gap-2">
+      {!down && <TakeDown busy={busy} name={name} onConfirm={onTakeDown} />}
+      {page.publishingBlocked && (
+        <>
+          <span className="text-sm text-muted-foreground">This person cannot publish.</span>
+          <Button type="button" variant="outline" size="sm" aria-disabled={busy} aria-label={`Allow publishing again for the person who made ${name}`} onClick={() => !busy && void onAllow()}>
+            Allow publishing again
+          </Button>
+        </>
+      )}
+    </span>
+  )
+}
+
 function TakeDown({ busy, name, onConfirm }: { busy: boolean; name: string; onConfirm: () => Promise<void> }) {
   const [asking, setAsking] = useState(false)
   if (!asking) {
@@ -287,7 +320,7 @@ function TakeDown({ busy, name, onConfirm }: { busy: boolean; name: string; onCo
   }
   return (
     <span className="flex flex-col items-start gap-2">
-      <span>The owner can never put it online again.</span>
+      <span>It never comes back, and this person cannot publish anything until you allow it again.</span>
       <Button type="button" variant="outline" size="sm" autoFocus onClick={() => setAsking(false)}>
         Leave it
       </Button>

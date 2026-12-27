@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react"
 import { ChoiceRow, LoadProblem, PageFrame, textLink, Waiting } from "@/components/jobs/parts"
 import { AppPage } from "@/components/site/app-page"
 import { Notice } from "@/components/site/notice"
@@ -63,6 +63,7 @@ function Refused({ failure, back, onReload }: { failure: RequestFailure; back: s
   const help: Record<string, { title: string; action?: ReactNode }> = {
     publishing_off: { title: "Nothing can go online right now" },
     daily_limit: { title: "That is enough for today" },
+    publishing_blocked: { title: "You cannot put pages online" },
     limits_down: { title: "Not possible right now" },
     taken_down: { title: "This page was taken down", action: <Link href={back} className={textLink}>Back to the job</Link> },
     unsafe_page: { title: "This page cannot go online as it is", action: <Link href={back} className={textLink}>Choose another look</Link> },
@@ -101,18 +102,26 @@ function ReviewScreen({ job, page: firstPage, preview: firstPreview, refused, ba
   const [gaveUp, setGaveUp] = useState(false)
   const [looking, setLooking] = useState(0)
   const confirmBox = useRef<HTMLInputElement>(null)
-  const top = useRef<HTMLHeadingElement>(null)
+  const top = useRef<HTMLElement>(null)
   const pageId = page?.id
   const status = page?.status
 
   // The preview is always exactly what would go online, with this choice too.
   const shownIndexable = preview?.publicInfo.indexable
+  const settling = shownIndexable !== indexable
+  /** The site owner decides about this. Another try would get the same answer. */
+  const closed = failure?.code === "publishing_blocked"
   useEffect(() => {
     if (shownIndexable === undefined || shownIndexable === indexable) return
     const stop = new AbortController()
     previewPage(job.id, indexable, stop.signal).then(
       (next) => !stop.signal.aborted && setPreview(next),
-      (error: unknown) => !stop.signal.aborted && setFailure(asFailure(error)),
+      (error: unknown) => {
+        if (stop.signal.aborted) return
+        // The choice goes back to what the preview shows, so the two always agree.
+        setIndexable(shownIndexable)
+        setFailure(asFailure(error))
+      },
     )
     return () => stop.abort()
   }, [job.id, indexable, shownIndexable])
@@ -130,13 +139,13 @@ function ReviewScreen({ job, page: firstPage, preview: firstPreview, refused, ba
   }, [pageId, showStatus, looking])
 
   async function publish() {
-    if (sending) return
+    if (sending || settling || !preview) return
     setSending(true)
     setFailure(null)
     try {
       const answer = await request<{ page: PageView }>("/api/pages", {
         method: "POST",
-        body: { applicationId: job.id, applicationVersion: job.version, indexable, confirmPublic: true },
+        body: { applicationId: job.id, applicationVersion: job.version, indexable, buildId: preview.buildId, confirmPublic: true },
       })
       setPage(answer.page)
       setLooking((value) => value + 1)
@@ -146,13 +155,28 @@ function ReviewScreen({ job, page: firstPage, preview: firstPreview, refused, ba
       const refusal = asFailure(error)
       const current = pageFrom(refusal)
       if (current) setPage(current)
-      if (refusal.code === "publish_failed" && current) {
+      if (refusal.code === "preview_changed") await showChanged(refusal)
+      else if (refusal.code === "publish_failed" && current) {
         setShowStatus(true)
         focusTop()
       } else setFailure(refusal)
     } finally {
       setSending(false)
     }
+  }
+
+  /** What was agreed to is not what would go online now. So it is shown again, and asked again. */
+  async function showChanged(refusal: RequestFailure) {
+    setConfirmed(false)
+    try {
+      setPreview(await previewPage(job.id, indexable))
+      setFailure(refusal)
+    } catch (error) {
+      setPreview(null)
+      setFailure(asFailure(error))
+    }
+    setShowStatus(false)
+    focusTop()
   }
 
   const focusTop = () => requestAnimationFrame(() => (window.scrollTo({ top: 0 }), top.current?.focus({ preventScroll: true })))
@@ -170,10 +194,10 @@ function ReviewScreen({ job, page: firstPage, preview: firstPreview, refused, ba
   if (showStatus && page) {
     return (
       <div className="flex max-w-2xl flex-col gap-6">
-        <h2 ref={top} tabIndex={-1} className="sr-only">
+        <h2 ref={top as RefObject<HTMLHeadingElement>} tabIndex={-1} className="sr-only">
           How it goes
         </h2>
-        <StatusPanel page={page} gaveUp={gaveUp} sending={sending} onLook={() => setLooking((value) => value + 1)} onRetry={() => void publish()} onReview={() => setShowStatus(false)} />
+        <StatusPanel page={page} gaveUp={gaveUp} sending={sending} closed={closed} onLook={() => setLooking((value) => value + 1)} onRetry={() => void publish()} onReview={() => setShowStatus(false)} />
         {failure && <Refused failure={failure} back={back} onReload={onReload} />}
         <Link href={back} className={textLink}>
           Back to the job
@@ -182,12 +206,22 @@ function ReviewScreen({ job, page: firstPage, preview: firstPreview, refused, ba
     )
   }
 
-  if (!preview) return refused && <Refused failure={refused} back={back} onReload={onReload} />
+  if (!preview) {
+    const why = failure ?? refused
+    return why && <Refused failure={why} back={back} onReload={onReload} />
+  }
 
   const online = page?.status === "live"
   const current = online && showsSamePage(page, preview.html)
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-10">
+      {failure?.code === "preview_changed" && (
+        <div ref={top as RefObject<HTMLDivElement>} tabIndex={-1} className="max-w-2xl outline-none">
+          <Notice tone="caution" live title="The page changed since you looked at it">
+            Nothing went online. Below is the page as it is now. Read it again, then say again that it can be public.
+          </Notice>
+        </div>
+      )}
       {online && (
         <div className="flex flex-col gap-2">
           <PageAddress page={page} />
@@ -229,13 +263,15 @@ function ReviewScreen({ job, page: firstPage, preview: firstPreview, refused, ba
             Say that it can be public first.
           </p>
         )}
-        {failure && <Refused failure={failure} back={back} onReload={onReload} />}
-        <div className="flex flex-col items-start gap-2 pt-2">
-          <Button type="submit" size="lg" aria-disabled={sending}>
-            {sending ? "Sending…" : online ? "Update the page" : "Put it online"}
+        {failure && failure.code !== "preview_changed" && <Refused failure={failure} back={back} onReload={onReload} />}
+        {!closed && (
+          <div className="flex flex-col items-start gap-2 pt-2">
+          <Button type="submit" size="lg" aria-disabled={sending || settling}>
+            {sending ? "Sending…" : settling ? "Getting the page ready…" : online ? "Update the page" : "Put it online"}
           </Button>
           <p className="text-sm text-muted-foreground">You can take it down again in My pages.</p>
-        </div>
+          </div>
+        )}
       </div>
     </form>
   )
@@ -276,13 +312,14 @@ interface StatusPanelProps {
   /** We looked many times and the page is still on its way. */
   gaveUp: boolean
   sending: boolean
+  closed: boolean
   onLook: () => void
   onRetry: () => void
   onReview: () => void
 }
 
 /** What is true about the page now. "Online" is only said after the server opened the address itself. */
-export function StatusPanel({ page, gaveUp, sending, onLook, onRetry, onReview }: StatusPanelProps) {
+export function StatusPanel({ page, gaveUp, sending, closed, onLook, onRetry, onReview }: StatusPanelProps) {
   if (page.status === "live") {
     return (
       <>
@@ -323,7 +360,7 @@ export function StatusPanel({ page, gaveUp, sending, onLook, onRetry, onReview }
               Show what I sent
             </Button>
           </div>
-        ) : page.status === "taken_down" ? undefined : (
+        ) : page.status === "taken_down" || closed ? undefined : (
           <Button type="button" aria-disabled={sending} onClick={onRetry}>
             {sending ? "Sending…" : "Try again"}
           </Button>

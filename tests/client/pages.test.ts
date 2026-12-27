@@ -22,7 +22,7 @@ const page = (changes: Partial<PageView> = {}): PageView => ({
   ...changes,
 })
 const URL = "https://portfolio-alex.example.app"
-const panel = (view: PageView, gaveUp = false) => renderToStaticMarkup(createElement(StatusPanel, { page: view, gaveUp, sending: false, onLook: () => undefined, onRetry: () => undefined, onReview: () => undefined }))
+const panel = (view: PageView, gaveUp = false, closed = false) => renderToStaticMarkup(createElement(StatusPanel, { page: view, gaveUp, sending: false, closed, onLook: () => undefined, onRetry: () => undefined, onReview: () => undefined }))
 
 describe("the words about pages", () => {
   it("are the same as on the server", () => {
@@ -53,6 +53,7 @@ describe("the status of a page", () => {
   it("offers no new try for a page the site owner took down", () => {
     expect(panel(page({ status: "failed" }))).toContain("Try again")
     expect(panel(page({ status: "taken_down" }))).not.toContain("Try again")
+    expect(panel(page({ status: "failed" }), false, true)).not.toContain("Try again")
   })
 
   it("knows if the address shows this version", () => {

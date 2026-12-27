@@ -22,7 +22,7 @@ export interface Metrics {
   perUser: PersonRow[]
 }
 
-export type AdminPage = PageView & { projectName: string; vaultDeleted: boolean; stillOnline: boolean }
+export type AdminPage = PageView & { projectName: string; vaultDeleted: boolean; stillOnline: boolean; publishingBlocked: boolean }
 export interface AdminPages {
   publishing: { allowed: boolean; paused: boolean }
   pages: AdminPage[]
