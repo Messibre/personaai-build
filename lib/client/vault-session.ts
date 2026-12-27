@@ -43,6 +43,8 @@ export class VaultSession {
   /** What the server has, as far as this tab knows. */
   private saved: { vault: Vault; version: number } | null = null
   private saving: Promise<void> | null = null
+  /** Counts what this tab opened, so a slow answer about an older state cannot replace a newer one. */
+  private turn = 0
 
   readonly subscribe = (listener: () => void) => {
     this.listeners.add(listener)
@@ -56,16 +58,19 @@ export class VaultSession {
   }
 
   async load(): Promise<void> {
+    const turn = (this.turn += 1)
     try {
       const answer = await request<VaultAnswer>("/api/vault")
-      this.open(answer)
+      if (turn === this.turn) this.open(answer)
     } catch (error) {
+      if (turn !== this.turn) return
       const failure = asFailure(error)
       this.set(failure.kind === "locked" ? { status: "locked" } : { status: "failed", failure })
     }
   }
 
   open({ vault, version, link }: VaultAnswer): void {
+    this.turn += 1
     setVaultRef(vault.id)
     this.saved = { vault, version }
     this.set({ status: "open", vault, link, saving: false, failure: null, clashes: [] })
@@ -76,6 +81,7 @@ export class VaultSession {
   }
 
   close(): void {
+    this.turn += 1
     setVaultRef(null)
     this.saved = null
     this.set({ status: "locked" })

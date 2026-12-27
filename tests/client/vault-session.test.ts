@@ -94,6 +94,17 @@ describe("VaultSession", () => {
     return state
   }
 
+  it("ignores a slow answer from before another vault was opened", async () => {
+    let answer: (response: Response) => void = () => undefined
+    vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => (answer = resolve)))
+    const session = new VaultSession()
+    const slow = session.load()
+    session.open({ ...server, link })
+    answer(Response.json({ error: "Locked", code: "locked" }, { status: 401 }))
+    await slow
+    expect(session.snapshot().status).toBe("open")
+  })
+
   it("saves quick changes in order and loses none", async () => {
     const session = await opened()
     const [a, b] = first.facts
