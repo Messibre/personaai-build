@@ -29,7 +29,7 @@ export function AccessCodePrompt() {
     <form
       onSubmit={save}
       role="alert"
-      className="fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-md flex-col gap-3 rounded-lg md:bottom-4 border border-border bg-card p-4 text-card-foreground shadow-lg"
+      className="fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-md flex-col gap-3 rounded-lg md:bottom-6 md:left-auto md:right-6 md:w-96 border border-border bg-card p-4 text-card-foreground shadow-lg"
     >
       <div className="flex flex-col gap-1">
         <Label htmlFor={inputId}>Access code</Label>
