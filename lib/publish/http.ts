@@ -15,11 +15,12 @@ const MAX_BODY_BYTES = 8_192
 
 /** Strict on purpose: a draft, html, a text or a vault id in the body is refused, not ignored. */
 export const publishRequestSchema = z
-  .object({ applicationId: z.string().uuid(), applicationVersion: z.number().int().positive(), indexable: z.boolean(), confirmPublic: z.literal(true) })
+  .object({ applicationId: z.string().uuid(), applicationVersion: z.number().int().positive(), indexable: z.boolean(), confirmPublic: z.literal(true), buildId: z.string().regex(/^[a-f0-9]{16}$/) })
   .strict()
 export const previewRequestSchema = z.object({ applicationId: z.string().uuid(), indexable: z.boolean().optional() }).strict()
 export const adminPagesRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("take_down"), page: z.string().trim().min(1).max(300) }).strict(),
+  z.object({ action: z.literal("allow"), page: z.string().regex(/^[a-f0-9]{24}$/) }).strict(),
   z.object({ action: z.enum(["pause", "resume"]) }).strict(),
 ])
 

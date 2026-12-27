@@ -9,7 +9,7 @@ import { loadVault, type StoredVault } from "@/lib/vault/repo"
 import { deploymentConfig, guardHtml, readBuildId } from "./html-guard"
 import type { ScannedHtml } from "./html-scan"
 import { publicInfoOf, type PublicInfo } from "./public-info"
-import { changePage, createPage, isPaused, LOCK_SECONDS, lockPage, newProjectName, pageIdFor, pagesOfVault, readPage, toPageView } from "./store"
+import { blockedVaultKey, changePage, createPage, DELETED_VAULT, forgetPage, isPaused, LOCK_SECONDS, lockPage, newProjectName, pageIdFor, pagesOfVault, readPage, stillOnlineKey, toPageView } from "./store"
 import { createDeployment, deleteProject, ensureProject, getDeployment, getProject, PublishError, type OpenedPage, type VercelConfig } from "./vercel"
 
 export const DAILY_LIMITS = { vault: 5, client: 10 } as const
@@ -41,6 +41,10 @@ export const refuse = (status: number, code: string, error: string): Refusal => 
 export const NOT_FOUND = refuse(404, "not_found", "This page could not be found.")
 const PUBLISHING_OFF = refuse(503, "publishing_off", "Publishing is switched off right now. Pages that are online stay online.")
 const TAKEN_DOWN = refuse(403, "taken_down", "The page for this job was taken down by the site owner. It cannot be published again.")
+
+const VAULT_BLOCKED = refuse(403, "publishing_blocked", "The site owner took one of your pages down, so you cannot publish right now. Please contact the site owner.")
+const PAGE_REMOVED = refuse(409, "page_removed", "This page was removed while it was being published.")
+const PREVIEW_CHANGED = refuse(409, "preview_changed", "What becomes public changed since you looked at it. Please look at it again before you publish.")
 
 const BLOCKED: Record<Exclude<BlockedReason, null>, string> = {
   not_checked: "Some sentences were not checked against your facts yet. Check the job again before you publish.",
@@ -99,7 +103,7 @@ async function prepare(vaultId: string, applicationId: string, options: { versio
 export async function previewPage(
   input: { vaultId: string; applicationId: string; indexable?: boolean },
   deps: PublishDeps,
-): Promise<{ ok: true; html: string; publicInfo: PublicInfo } | Refusal> {
+): Promise<{ ok: true; html: string; buildId: string; publicInfo: PublicInfo } | Refusal> {
   const page = await readPage(pageIdFor(input.vaultId, input.applicationId), deps.kv)
   if (page?.status === "taken_down") return TAKEN_DOWN
   const indexable = input.indexable ?? page?.indexable ?? false
@@ -110,7 +114,7 @@ export async function previewPage(
     indexable,
     ownSite: deps.reportUrl(prepared.pageId),
   })
-  return { ok: true, html: prepared.html, publicInfo }
+  return { ok: true, html: prepared.html, buildId: prepared.buildId, publicInfo }
 }
 
 export interface PublishInput {
@@ -119,6 +123,8 @@ export interface PublishInput {
   applicationVersion: number
   indexable: boolean
   confirmPublic: true
+  /** The page the user looked at. The route always sends it, so only what was seen can go online. */
+  buildId?: string
   /** Who is asking, as a hashed address. Only used for the daily limit. */
   client: string
 }
@@ -132,6 +138,8 @@ export async function publishPage(input: PublishInput, deps: PublishDeps): Promi
   if (!prepared.ok) return prepared
   const { pageId, buildId } = prepared
   if ((await readPage(pageId, kv))?.status === "taken_down") return TAKEN_DOWN
+  if ((await kv.get(blockedVaultKey(input.vaultId))) !== null) return VAULT_BLOCKED
+  if (input.buildId !== undefined && input.buildId !== buildId) return PREVIEW_CHANGED
 
   const release = await lockPage(pageId, kv, deps.wait)
   if (!release) return joinRunning(pageId, buildId, deps)
@@ -199,7 +207,11 @@ async function deploy(prepared: Prepared, input: PublishInput, page: PageRecord 
     await createPage({ id: pageId, vaultId: input.vaultId, applicationId: input.applicationId, projectName: newProjectName(stored.vault.person.name), createdAt: at, ...fields }, kv)
   }
   const started = await changePage(pageId, kv, (current) => (current.status === "taken_down" ? null : { ...current, ...fields }))
-  if (!started) return TAKEN_DOWN
+  if (!started) return (await readPage(pageId, kv)) ? TAKEN_DOWN : PAGE_REMOVED
+  if (!(await loadVault(input.vaultId, kv))) {
+    await forgetPage(started, kv)
+    return PAGE_REMOVED
+  }
 
   let deploymentId: string
   try {
@@ -208,8 +220,13 @@ async function deploy(prepared: Prepared, input: PublishInput, page: PageRecord 
   } catch (error) {
     if (!(error instanceof PublishError)) throw error
     logCode(error)
-    const failed = await changePage(pageId, kv, (current) => (current.buildId === buildId && current.status === "building" ? { ...current, status: "failed" } : null))
-    return { ...refuse(502, "publish_failed", "The page could not be put online. Please try again."), ...(failed ? { page: toPageView(failed) } : {}) }
+    const found = await afterError(started.projectName, page?.deploymentId, error, vercel)
+    if (typeof found === "object") deploymentId = found.deploymentId
+    else {
+      const failed = await changePage(pageId, kv, (current) => (current.buildId === buildId && current.status === "building" ? { ...current, status: found } : null))
+      if (failed && !(await loadVault(input.vaultId, kv))) await cleanUp(failed, vercel, kv)
+      return { ...refuse(502, "publish_failed", "The page could not be put online. Please try again."), ...(failed ? { page: toPageView(failed) } : {}) }
+    }
   }
 
   // The page may have been removed or taken down, or the vault deleted, while Vercel was working.
@@ -218,15 +235,39 @@ async function deploy(prepared: Prepared, input: PublishInput, page: PageRecord 
     ? await changePage(pageId, kv, (current) => (current.vaultId === input.vaultId && current.status === "building" && current.buildId === buildId ? { ...current, deploymentId } : null))
     : null
   if (saved) return { ok: true, page: toPageView(saved) }
+  await cleanUp(started, vercel, kv)
+  return PAGE_REMOVED
+}
+
+/** Vercel did not confirm the new version. It may still have made it, and then the page is public. */
+async function afterError(projectName: string, before: string | undefined, error: PublishError, vercel: VercelConfig): Promise<{ deploymentId: string } | "failed" | "unverified"> {
   try {
-    await deleteProject(started.projectName, vercel)
+    const deploymentId = (await getProject(projectName, vercel))?.production?.deploymentId
+    if (deploymentId && deploymentId !== before) return { deploymentId }
+  } catch (lookupError) {
+    if (!(lookupError instanceof PublishError)) throw lookupError
+  }
+  return error.code === "no_answer" ? "unverified" : "failed"
+}
+
+/** Takes away what a publish made for a page that is not wanted any more. */
+async function cleanUp(page: PageRecord, vercel: VercelConfig, kv: KV): Promise<void> {
+  try {
+    await deleteProject(page.projectName, vercel)
+    const left = await readPage(page.id, kv)
+    if (left && (left.vaultId === DELETED_VAULT || !(await loadVault(left.vaultId, kv)))) await forgetPage(left, kv)
   } catch (error) {
     if (!(error instanceof PublishError)) throw error
     logCode(error)
     // Keep it where the owner can see it. A page nobody knows about is the worst outcome.
-    await changePage(pageId, kv, (current) => (current.status === "taken_down" ? null : { ...current, status: "remove_failed" }))
+    const left = await readPage(page.id, kv)
+    if (left?.status === "taken_down") await kv.set(stillOnlineKey(page.id), "1")
+    else if (left) await changePage(page.id, kv, (current) => ({ ...current, status: "remove_failed" }))
+    else {
+      const { id, projectName, createdAt, updatedAt } = page
+      await createPage({ id, projectName, createdAt, updatedAt, vaultId: DELETED_VAULT, jobTitle: "", status: "remove_failed", indexable: false }, kv)
+    }
   }
-  return refuse(409, "page_removed", "This page was removed while it was being published.")
 }
 
 async function addressShows(host: string, matches: (opened: OpenedPage) => boolean, deps: PublishDeps, tries = OPEN_TRIES): Promise<boolean> {
@@ -254,18 +295,25 @@ async function hostOf(page: PageRecord, deploymentId: string, hosts: string[], v
   return pickHost(page.projectName, ours)
 }
 
+type Seen = Pick<PageRecord, "status" | "host"> & { deploymentId?: string }
+
 /** What is true now. Only this function sets "live", and only after it opened the address and saw the version. */
-async function observe(page: PageRecord, deps: PublishDeps): Promise<Pick<PageRecord, "status" | "host">> {
+async function observe(page: PageRecord, deps: PublishDeps): Promise<Seen> {
   const { host, deploymentId, buildId } = page
   const age = deps.now() - Date.parse(page.updatedAt)
   if (!page.applicationId) {
     const online = host !== undefined && (await addressShows(host, (opened) => opened.status === 200, deps))
     return { status: online ? "live" : "unverified", host }
   }
-  // The request that started this build died before Vercel answered.
-  if (!deploymentId) return { status: age > LOCK_SECONDS * 1000 ? "failed" : page.status, host }
-
   const showsBuild = (opened: OpenedPage) => opened.status === 200 && readBuildId(opened.html) === buildId
+  if (!deploymentId) {
+    // The request that started this build never heard from Vercel. It may still be online.
+    if (age <= LOCK_SECONDS * 1000) return { status: page.status, host }
+    const production = deps.vercel ? (await getProject(page.projectName, deps.vercel))?.production : undefined
+    const seenAt = production && pickHost(page.projectName, production.hosts)
+    if (seenAt && production.deploymentId && (await addressShows(seenAt, showsBuild, deps))) return { status: "live", host: seenAt, deploymentId: production.deploymentId }
+    return { status: "failed", host }
+  }
   if (page.status === "live" && host && (await addressShows(host, showsBuild, deps, 1))) return { status: "live", host }
   if (!deps.vercel) return { status: page.status, host }
 
@@ -281,7 +329,7 @@ async function observe(page: PageRecord, deps: PublishDeps): Promise<Pick<PageRe
 /** Null when the page was deleted while we looked. */
 async function refresh(page: PageRecord, deps: PublishDeps): Promise<PageRecord | null> {
   if (!isActive(page)) return page
-  let seen: Pick<PageRecord, "status" | "host">
+  let seen: Seen
   try {
     seen = await observe(page, deps)
   } catch (error) {

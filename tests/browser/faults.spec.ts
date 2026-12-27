@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
-import { confirmed, control, expect, JOB, ok, online, openVault, publish, sampleVault, test, vercel, writeJob } from "./support"
+import { askToPublish, confirmed, control, expect, JOB, ok, online, openVault, publish, sampleVault, test, vercel, writeJob } from "./support"
 import type { ApplicationView, GenerateRequest } from "../../lib/applications/requests"
 import type { PageView } from "../../lib/schemas/page"
 
@@ -42,7 +42,7 @@ test("when the check is down, only exact facts are shown, and an edit waits", as
   const where = Object.keys(job.check.states).find((key) => key.startsWith("projects."))
   const edit = await ok<{ application: ApplicationView; result: { status: string } }>(await page.request.post(`/api/applications/${job.id}/edit`, { data: { version: job.version, path: where, text: `I ${first.text[0].toLowerCase()}${first.text.slice(1)}`, factIds: first.factIds } }))
   expect(edit.result.status).toBe("not_checked")
-  const blocked = await page.request.post("/api/pages", { data: { applicationId: job.id, applicationVersion: edit.application.version, indexable: false, confirmPublic: true } })
+  const blocked = await askToPublish(page.request, edit.application)
   expect(blocked.status()).toBe(409)
   expect(await blocked.json()).toMatchObject({ code: "not_checked" })
 })
@@ -117,7 +117,7 @@ test("when storage is down, nothing pretends to be saved", async ({ page, server
       await page.request.get("/api/vault"),
       await page.request.put("/api/vault", { data: { vault, baseVersion: version } }),
       await page.request.post("/api/vault", { data: {} }),
-      await page.request.post("/api/pages", { data: { applicationId: randomUUID(), applicationVersion: 1, indexable: false, confirmPublic: true } }),
+      await page.request.post("/api/pages", { data: { applicationId: randomUUID(), applicationVersion: 1, indexable: false, confirmPublic: true, buildId: "0".repeat(16) } }),
       await page.request.post("/api/tailor/generate", { data: { ...analysis } }),
     ]) {
       expect(answer.status(), answer.url()).toBeGreaterThanOrEqual(400)

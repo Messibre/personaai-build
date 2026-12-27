@@ -113,14 +113,22 @@ export function limitResponse(result: Exclude<LimitResult, { ok: true }>): Respo
 const MAX_WRONG_TRIES = 10
 const WRONG_WINDOW_SECONDS = 15 * 60
 
-/** Null when this client may still try. Too many wrong codes or tokens lock even the right one out for a while. */
-export async function wrongTriesResponse(name: string, request: Request): Promise<Response | null> {
-  const key = keys.limit(`wrong-${name}`, clientHash(request), `${WRONG_WINDOW_SECONDS}s`)
-  const count = Number(await withCounters(false, (kv) => kv.get(key)))
-  return count >= MAX_WRONG_TRIES ? limitResponse({ ok: false, code: "too_many_requests", retryAfterSeconds: WRONG_WINDOW_SECONDS }) : null
-}
-
-export async function countWrongTry(name: string, request: Request): Promise<void> {
-  const key = keys.limit(`wrong-${name}`, clientHash(request), `${WRONG_WINDOW_SECONDS}s`)
-  await withCounters(false, (kv) => kv.increment(key, WRONG_WINDOW_SECONDS))
+/**
+ * Compares a code or token someone typed. Every try is counted before it is compared, so a burst of guesses
+ * is counted too. A right one is remembered for this client, so normal use never adds up to a lock.
+ * Too many tries lock even the right one out for a while.
+ */
+export async function tryCode(name: string, request: Request, isRight: boolean, code: string): Promise<"right" | "wrong" | Response> {
+  const client = clientHash(request)
+  const counter = keys.limit(`wrong-${name}`, client, `${WRONG_WINDOW_SECONDS}s`)
+  const known = keys.limit(`right-${name}`, dailyHash(`${client}:${code}`), `${WRONG_WINDOW_SECONDS}s`)
+  if (isRight && (await withCounters(false, (kv) => kv.get(known))) !== null) return "right"
+  const tries = await withCounters(false, (kv) => kv.increment(counter, WRONG_WINDOW_SECONDS))
+  if (tries === null || tries > MAX_WRONG_TRIES) return limitResponse({ ok: false, code: "too_many_requests", retryAfterSeconds: WRONG_WINDOW_SECONDS })
+  if (!isRight) return "wrong"
+  await withCounters(false, async (kv) => {
+    await kv.set(known, "1", { ttlSeconds: WRONG_WINDOW_SECONDS })
+    await kv.del(counter)
+  })
+  return "right"
 }

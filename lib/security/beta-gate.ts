@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto"
 import { privateJson } from "@/lib/session/session"
 import { BETA_CODE_HEADER } from "./beta-code"
 import { isProduction } from "./deployment"
-import { countWrongTry, wrongTriesResponse } from "./limits"
+import { tryCode } from "./limits"
 
 export { BETA_CODE_HEADER } from "./beta-code"
 
@@ -26,10 +26,9 @@ export async function checkBetaGate(request: Request): Promise<Response | null> 
   }
   const provided = request.headers.get(BETA_CODE_HEADER)
   if (provided) {
-    const locked = await wrongTriesResponse("code", request)
-    if (locked) return locked
-    if (safeEqual(provided, expected)) return null
-    await countWrongTry("code", request)
+    const result = await tryCode("code", request, safeEqual(provided, expected), provided)
+    if (result === "right") return null
+    if (result !== "wrong") return result
   }
   return privateJson({ error: "Enter the access code to continue.", code: "access_code" }, { status: 401 })
 }

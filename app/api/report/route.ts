@@ -2,7 +2,7 @@ import { answer, publishDeps, readBody } from "@/lib/publish/http"
 import { reportRequestSchema, saveReport } from "@/lib/publish/reports"
 import { ONE_MINUTE_MS, withRateLimit } from "@/lib/security/guard"
 import { clientHash } from "@/lib/security/client-address"
-import { privateJson } from "@/lib/session/session"
+import { crossSiteResponse, isCrossSite, privateJson } from "@/lib/session/session"
 
 export const runtime = "nodejs"
 
@@ -10,6 +10,7 @@ const DAILY = { client: 10, everyone: 300 } as const
 
 function report(request: Request): Promise<Response> {
   return answer(async () => {
+    if (isCrossSite(request)) return crossSiteResponse()
     const body = await readBody(request, reportRequestSchema)
     if (!body.ok) return body.response
     const { kv, now, withinDailyCap } = publishDeps(request)

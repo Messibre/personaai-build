@@ -11,7 +11,7 @@ The state before is in `BASELINE.md`. Shapes and error codes are in `CONTRACT.md
 /vault/questions     one question at a time
 /jobs/new            posting -> what fits -> choose -> write   (progress, cancel, retry without a second charge)
 /jobs/[id]           page, resume, note. Edits are checked on the server and saved there
-publish              the browser sends only the job id and its version. The server uses its own checked text
+publish              the browser sends the job id, its version and the id of the preview it showed. The server uses its own checked text
 /pages               each job has its own page and address: update, take down
 /settings            new link, lock, download, delete
 

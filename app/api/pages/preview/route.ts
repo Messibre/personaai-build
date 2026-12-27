@@ -10,7 +10,7 @@ function preview(request: Request): Promise<Response> {
     const body = await readBody(request, previewRequestSchema)
     if (!body.ok) return body.response
     const result = await previewPage({ ...body.data, vaultId }, publishDeps(request))
-    return result.ok ? privateJson({ html: result.html, publicInfo: result.publicInfo }) : refusal(result)
+    return result.ok ? privateJson({ html: result.html, buildId: result.buildId, publicInfo: result.publicInfo }) : refusal(result)
   })
 }
 

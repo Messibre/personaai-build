@@ -82,8 +82,15 @@ export async function writeJob(request: APIRequestContext, vault: Vault, posting
   return (await ok<{ application: ApplicationView }>(await request.get(`/api/applications/${last.applicationId}`))).application
 }
 
+/** Looks at the page and agrees, as a person does. When it cannot be seen, asks anyway, to show that the server refuses. */
+export async function askToPublish(request: APIRequestContext, job: ApplicationView, indexable = false): Promise<APIResponse> {
+  const seen = await request.post("/api/pages/preview", { data: { applicationId: job.id, indexable } })
+  const { buildId = "0".repeat(16) } = (await seen.json()) as { buildId?: string }
+  return request.post("/api/pages", { data: { applicationId: job.id, applicationVersion: job.version, indexable, confirmPublic: true, buildId } })
+}
+
 export async function publish(request: APIRequestContext, job: ApplicationView, indexable = false): Promise<PageView> {
-  const { page } = await ok<{ page: PageView }>(await request.post("/api/pages", { data: { applicationId: job.id, applicationVersion: job.version, indexable, confirmPublic: true } }))
+  const { page } = await ok<{ page: PageView }>(await askToPublish(request, job, indexable))
   return (await ok<{ page: PageView }>(await request.get(`/api/pages/${page.id}`))).page
 }
 

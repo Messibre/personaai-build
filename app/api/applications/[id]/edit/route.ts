@@ -2,7 +2,7 @@ import { problem } from "@/lib/api/private-route"
 import { editText } from "@/lib/applications/edit"
 import { editRequestSchema } from "@/lib/applications/requests"
 import { conflict, saveAndView, viewResponse, withApplication } from "@/lib/applications/route"
-import { ONE_MINUTE_MS, withGuards } from "@/lib/security/guard"
+import { AI_PER_CLIENT, ONE_MINUTE_MS, withGuards } from "@/lib/security/guard"
 import { readValidatedBody } from "@/lib/tailor/http"
 import { getTailorDeps } from "@/lib/tailor/wire"
 
@@ -24,4 +24,4 @@ async function handle(request: Request): Promise<Response> {
   })
 }
 
-export const POST = withGuards(handle, { route: "applications/edit", max: 20, windowMs: ONE_MINUTE_MS, paid: true })
+export const POST = withGuards(handle, { route: "applications/edit", max: 20, windowMs: ONE_MINUTE_MS, paid: true, daily: [AI_PER_CLIENT] })

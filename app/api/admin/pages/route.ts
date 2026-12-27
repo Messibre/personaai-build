@@ -1,6 +1,6 @@
 import { adminPagesRequestSchema, answer, publishDeps, readBody, refusal } from "@/lib/publish/http"
 import { requireAdmin } from "@/lib/security/admin"
-import { adminPages, takeDownPage } from "@/lib/publish/removal"
+import { adminPages, allowPublishing, takeDownPage } from "@/lib/publish/removal"
 import { isPaused, setPaused } from "@/lib/publish/store"
 import { ONE_MINUTE_MS, withRateLimit } from "@/lib/security/guard"
 import { privateJson } from "@/lib/session/session"
@@ -24,6 +24,10 @@ function change(request: Request): Promise<Response> {
     const body = await readBody(request, adminPagesRequestSchema)
     if (!body.ok) return body.response
     const deps = publishDeps(request)
+    if (body.data.action === "allow") {
+      const allowed = await allowPublishing(body.data.page, deps)
+      return allowed.ok ? privateJson({ page: allowed.page }) : refusal(allowed)
+    }
     if (body.data.action !== "take_down") {
       await setPaused(body.data.action === "pause", deps.kv)
       return privateJson({ publishing: { allowed: deps.allowed(), paused: await isPaused(deps.kv) } })

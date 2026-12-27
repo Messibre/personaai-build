@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { request as playwrightRequest } from "@playwright/test"
-import { confirmed, expect, fixture, JOB, ok, online, openVault, publish, sampleVault, saveOldVault, storedText, test, vercel, writeJob } from "./support"
+import { askToPublish, confirmed, expect, fixture, JOB, ok, online, openVault, publish, sampleVault, saveOldVault, storedText, test, vercel, writeJob } from "./support"
 import type { ApplicationView } from "../../lib/applications/requests"
 import type { PageView } from "../../lib/schemas/page"
 import type { Vault } from "../../lib/schemas/vault"
@@ -33,7 +33,7 @@ test.describe("a false claim", () => {
     const { vault } = await openVault(page.request)
     const job = await writeJob(page.request, vault, JOB.ux)
     const before = Object.keys(vercel(server).deployments).length
-    const good = { applicationId: job.id, applicationVersion: job.version, indexable: false, confirmPublic: true }
+    const good = { applicationId: job.id, applicationVersion: job.version, indexable: false, confirmPublic: true, buildId: "0".repeat(16) }
     for (const extra of [{ draft: { ...job.draft, tagline: LIES[0] } }, { html: `<h1>${LIES[0]}</h1>` }, { text: LIES[0] }, { check: { states: {} } }]) {
       expect((await page.request.post("/api/pages", { data: { ...good, ...extra } })).status()).toBe(400)
     }
@@ -51,7 +51,7 @@ test.describe("a false claim", () => {
     const used = job.draft.projects[0].sentences[0].factIds[0]
     const vault: Vault = { ...opened.vault, projects: opened.vault.projects.map((item) => ({ ...item, facts: item.facts.map((fact) => (fact.id === used ? { ...fact, text: LIES[1] } : fact)) })) }
     await ok(await page.request.put("/api/vault", { data: { vault, baseVersion: opened.version } }))
-    const answer = await page.request.post("/api/pages", { data: { applicationId: job.id, applicationVersion: job.version, indexable: false, confirmPublic: true } })
+    const answer = await askToPublish(page.request, job)
     expect(answer.status()).toBe(409)
     expect(await answer.json()).toMatchObject({ code: "facts_changed" })
   })
@@ -71,7 +71,7 @@ test.describe("another person's work", () => {
       expect((await other.request.delete(`/api/applications/${job.id}`)).status()).toBe(404)
       expect((await other.request.get(`/api/pages/${live.id}`)).status()).toBe(404)
       expect((await other.request.delete(`/api/pages/${live.id}`)).status()).toBe(404)
-      expect((await other.request.post("/api/pages", { data: { applicationId: job.id, applicationVersion: job.version, indexable: false, confirmPublic: true } })).status()).toBe(404)
+      expect((await askToPublish(other.request, job)).status()).toBe(404)
       expect((await other.request.put("/api/vault", { data: { vault: owner.vault, baseVersion: own.version } })).status()).toBe(409)
       // The internal id is not a key, and neither is a guess.
       for (const secret of [owner.vault.id, "a".repeat(43), "../../etc/passwd"]) {
@@ -194,7 +194,7 @@ test("a page can be taken down by its owner and by the site owner", async ({ pag
   const taken = await ok<{ page: PageView }>(await page.request.post("/api/admin/pages", { headers, data: { action: "take_down", page: again.id } }))
   expect(taken.page.status).toBe("taken_down")
   expect(online(server, again.url)).toBeNull()
-  expect((await page.request.post("/api/pages", { data: { applicationId: job.id, applicationVersion: job.version, indexable: false, confirmPublic: true } })).status()).toBe(403)
+  expect((await askToPublish(page.request, job)).status()).toBe(403)
 })
 
 test("the malicious persona file is still hostile", () => expect(fixture("personas", "malicious", "resume.txt")).toMatch(/script|ignore/i))

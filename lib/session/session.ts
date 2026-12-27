@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto"
+import { isProduction } from "@/lib/security/deployment"
 import { getKV, keys, sha256, StorageError, type KV } from "@/lib/kv"
 
 /*
@@ -24,6 +25,8 @@ export function createSecret(): string {
 
 /** The __Host- prefix makes browsers insist on https, the root path and no other domain. */
 function isSecure(request: Request): boolean {
+  // Behind a proxy the server can see its own local address, so production always counts as https.
+  if (isProduction()) return true
   const host = new URL(request.url).hostname
   return process.env.NODE_ENV === "production" && host !== "localhost" && host !== "127.0.0.1"
 }

@@ -4,7 +4,7 @@ import { scanHtml, UnreadableHtmlError, type ScannedHtml } from "./html-scan"
 export const MAX_HTML_BYTES = 900_000
 
 const REFUSED_TAGS = new Set(["form", "input", "textarea", "select", "iframe", "frame", "frameset", "object", "embed", "applet", "portal", "base", "xmp", "noembed", "noframes", "plaintext"])
-const SCRIPT_URL = /^(?:javascript|vbscript|data:text\/html)/i
+const SCRIPT_URL = /^(?:(?:javascript|vbscript):|data:text\/html)/i
 
 export type GuardResult = { ok: true; scanned: ScannedHtml; headers: { key: string; value: string }[] } | { ok: false; problem: string }
 

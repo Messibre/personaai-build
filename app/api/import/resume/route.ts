@@ -6,7 +6,7 @@ import { getLLMClient } from "@/lib/llm"
 import { privateJson } from "@/lib/session/session"
 import { readValidatedBody } from "@/lib/tailor/http"
 
-import { ONE_MINUTE_MS, withGuards } from "@/lib/security/guard"
+import { AI_PER_CLIENT, ONE_MINUTE_MS, withGuards } from "@/lib/security/guard"
 
 export const runtime = "nodejs"
 export const maxDuration = 120
@@ -37,4 +37,4 @@ async function handle(request: Request): Promise<Response> {
   }
 }
 
-export const POST = withGuards(handle, { route: "import/resume", max: 5, windowMs: ONE_MINUTE_MS, paid: true })
+export const POST = withGuards(handle, { route: "import/resume", max: 5, windowMs: ONE_MINUTE_MS, paid: true, daily: [AI_PER_CLIENT] })
