@@ -22,6 +22,8 @@ type Step =
   | { name: "wrong" }
   /** The key stays in memory, so "Try again" does not need the link again. */
   | { name: "failed"; failure: RequestFailure; secret: string }
+  /** The link belongs to other work than what is open here. It could also be somebody else's link. */
+  | { name: "other_work"; secret: string }
   | { name: "old_link" }
 
 const HOW_TO_FIX = "It may be cut off, or it was replaced by a newer link. Look for the newest link you saved, and copy all of it."
@@ -38,10 +40,10 @@ export function OpenLink() {
   useFocusTitle(step.name === "failed" ? "ask" : step.name)
 
   const open = useCallback(
-    async (secret: string) => {
+    async (secret: string, replace = false) => {
       setStep({ name: "opening" })
       try {
-        const { legacy } = await request<{ legacy: boolean }>("/api/session", { method: "POST", body: { secret } })
+        const { legacy } = await request<{ legacy: boolean }>("/api/session", { method: "POST", body: { secret, replace } })
         // The tab may still show other work. Forget it before the new one is loaded.
         session.close()
         holdLink(null)
@@ -52,7 +54,7 @@ export function OpenLink() {
         else router.replace(next)
       } catch (error) {
         const failure = asFailure(error)
-        setStep(failure.code === "bad_link" ? { name: "wrong" } : { name: "failed", failure, secret })
+        setStep(failure.code === "bad_link" ? { name: "wrong" } : failure.code === "other_work_open" ? { name: "other_work", secret } : { name: "failed", failure, secret })
       }
     },
     [next, router, session],
@@ -94,6 +96,27 @@ export function OpenLink() {
         <p role="status" className="text-muted-foreground">
           This takes a moment…
         </p>
+      </AppPage>
+    )
+  }
+
+  if (step.name === "other_work") {
+    return (
+      <AppPage
+        title="This link opens other work"
+        intro="It does not belong to the work that is open on this device. Go on only if this is your own link. If somebody sent it to you, what you type next would go into their work."
+      >
+        <div className="flex flex-wrap gap-3">
+          <Button asChild>
+            <Link href="/vault" replace>
+              Stay in my work
+            </Link>
+          </Button>
+          <Button type="button" variant="outline" onClick={() => void open(step.secret, true)}>
+            Open the other work
+          </Button>
+        </div>
+        <p className="text-muted-foreground">To come back later you need the private link of the work that is open now.</p>
       </AppPage>
     )
   }
