@@ -47,7 +47,10 @@ for (const theme of ["light", "dark"] as const) {
   test.describe(`${theme}, small phone or desktop`, () => {
     test.beforeEach(async ({ page, isMobile }) => {
       if (isMobile) await page.setViewportSize({ width: 360, height: 740 })
-      await page.addInitScript((value) => localStorage.setItem("theme", value), theme)
+      await page.addInitScript((value) => {
+        // The previews are sandboxed and have no storage, which is what we want there.
+        if (window.top === window) localStorage.setItem("theme", value)
+      }, theme)
       await page.emulateMedia({ reducedMotion: "reduce" })
     })
 

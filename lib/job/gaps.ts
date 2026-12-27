@@ -16,7 +16,7 @@ export function confirmedEvidence(whole: Vault): Evidence {
 }
 
 export function missingMessage(label: string): string {
-  return `The posting asks for ${label}. Nothing in your confirmed facts shows it. If you have done this, add it to your vault; otherwise leave it out.`
+  return `The posting asks for ${label}. Nothing in your confirmed facts shows it. If you have done this, add it to your work; otherwise leave it out.`
 }
 
 export function partialMessage(label: string, related: readonly string[]): string {

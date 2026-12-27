@@ -127,7 +127,7 @@ export function saveOldVault({ dir }: ServerInfo, vault: Vault = confirmed(sampl
 export function storedText({ dir }: ServerInfo): string {
   const root = path.join(dir, "data")
   return fs.readdirSync(root, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
+    .filter((entry) => entry.isFile() && !entry.name.endsWith(".tmp"))
     .map((entry) => `${entry.name}\n${fs.readFileSync(path.join(entry.parentPath, entry.name), "utf8")}`)
     .join("\n")
 }

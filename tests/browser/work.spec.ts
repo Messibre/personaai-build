@@ -201,8 +201,7 @@ test("settings: download, lock, and delete everything", async ({ page, server })
   expect(storedText(server).includes(vault.id)).toBe(false)
 })
 
-test("keyboard: a review can be done without a mouse, and focus is never lost", async ({ page, isMobile }) => {
-  test.skip(isMobile, "A phone has no Tab key. The same screen is tested with touch above.")
+test("keyboard: a review can be done without a mouse, and focus is never lost", async ({ page }) => {
   await openVault(page.request, sampleVault())
   await page.goto("/vault/review")
   await expect(page.getByRole("button", { name: /^Keep/ })).toBeVisible()

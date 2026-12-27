@@ -170,7 +170,7 @@ export function buildResumeModel({ vault: whole, draft, job, picks }: BuildResum
 const RESUME_CSS = `
 *,*::before,*::after{box-sizing:border-box}
 html{font-size:11pt;-webkit-print-color-adjust:economy;print-color-adjust:economy}
-body{margin:0;padding:0.6in;background:#fff;color:#000;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;line-height:1.4}
+body{margin:0;padding:0.6in;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;line-height:1.4}
 main{max-width:7in;margin:0 auto}
 h1{font-size:1.9rem;line-height:1.15;margin:0 0 0.25rem}
 h2{font-size:0.85rem;letter-spacing:0.08em;text-transform:uppercase;margin:1.25rem 0 0.4rem;padding-bottom:0.15rem;border-bottom:1px solid #000}

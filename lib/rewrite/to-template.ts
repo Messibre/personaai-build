@@ -1,3 +1,4 @@
+import { paragraph } from "@/lib/outputs/paragraph"
 import type { TemplateData } from "@/lib/templates/shared/types"
 import type { AIProject, GitHubProfile, GitHubRepo, PortfolioConfig, SocialLinks } from "@/lib/types"
 import type { Draft, Sentence } from "@/lib/schemas/draft"
@@ -15,10 +16,7 @@ export interface BuildTemplateDataInput {
 }
 
 function joinSentences(sentences: Sentence[]): string {
-  return sentences
-    .map((sentence) => sentence.text.trim())
-    .filter(Boolean)
-    .join(" ")
+  return paragraph(sentences.map((sentence) => sentence.text))
 }
 
 function hostOf(link: string): string | null {

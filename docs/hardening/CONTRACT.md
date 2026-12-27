@@ -131,7 +131,7 @@ Private pages live in `app/(app)` and share one `VaultProvider`. `lib/client/vau
 
 ## Pages of the app
 
-`/` · `/start` · `/open` · `/vault` (My work) · `/vault/review` · `/jobs` · `/jobs/new` · `/jobs/[id]` · `/pages` · `/settings` · `/job-match` · `/privacy` · `/help` · `/report` · `/admin` · `/legacy`
+`/` · `/start` · `/open` · `/vault` (My work) · `/vault/review` · `/jobs` · `/jobs/new` · `/jobs/[id]` · `/jobs/[id]/publish` · `/pages` · `/settings` · `/job-match` · `/privacy` · `/help` · `/report` · `/admin` · `/legacy`
 
 `/vault?id=…` and `/tailor?id=…` are redirected by `proxy.ts` to `/open?next=…#k=…`. `/tailor` without an id goes to `/jobs/new`.
 

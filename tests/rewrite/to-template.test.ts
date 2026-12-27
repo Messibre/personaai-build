@@ -40,7 +40,7 @@ describe("buildTemplateData", () => {
       name: "motion-tokens",
       url: "https://github.com/alexchen-ui/motion-tokens",
       language: "TypeScript",
-      description: draft.projects[0].sentences.map((sentence) => sentence.text).join(" "),
+      description: draft.projects[0].sentences.map((sentence) => (sentence.text.endsWith(".") ? sentence.text : `${sentence.text}.`)).join(" "),
       stars: 1250,
       forks: 84,
     })
