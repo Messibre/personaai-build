@@ -95,8 +95,8 @@ The same `requestId` never pays twice: a repeat gets the saved result, or joins 
 
 | Route | Body | Answer |
 |---|---|---|
-| `POST /api/pages/preview` | `{ applicationId }` | `{ html, publicInfo }` |
-| `POST /api/pages` (paid) | `{ applicationId, applicationVersion, indexable, confirmPublic: true }` | 202 `{ page: PageView }` |
+| `POST /api/pages/preview` | `{ applicationId, indexable? }` | `{ html, buildId, publicInfo }` |
+| `POST /api/pages` (paid) | `{ applicationId, applicationVersion, indexable, confirmPublic: true, buildId }`, with the `buildId` of the preview the user saw | 202 `{ page: PageView }` |
 | `GET /api/pages` | | `{ pages: PageView[] }` |
 | `GET /api/pages/[id]` | | `{ page }`. Moves a building page forward and opens the address to check it |
 | `DELETE /api/pages/[id]` | | `{ page }`, or 502 `remove_failed` |
@@ -105,7 +105,7 @@ The same `requestId` never pays twice: a repeat gets the saved result, or joins 
 `publicInfo` is `{ name, contacts: string[], photo: string | null, projects: string[], experience: string[], education: string[], skills: string[], address: string | null, indexable }`.
 
 A 409 on an application also carries the current `application`. A job with nothing usable answers `vault_empty` with `unconfirmed` counts.
-More codes from the pages routes: `not_found`, `invalid_body`, `publish_failed`, `in_progress`, `page_removed`, `taken_down`, `unsafe_page`, `too_large`. Some of them carry the current `page`. `GET /api/pages` can carry a `warning`. Preview takes an optional `indexable`.
+More codes from the pages routes: `preview_changed` (look at the preview again), `publishing_blocked` (a page of this person was taken down; the owner can lift it with `{ action: "allow", page }`), `not_found`, `invalid_body`, `publish_failed`, `in_progress`, `page_removed`, `taken_down`, `unsafe_page`, `too_large`. Some of them carry the current `page`. `GET /api/pages` can carry a `warning`. Preview takes an optional `indexable`.
 
 ### In the browser
 
