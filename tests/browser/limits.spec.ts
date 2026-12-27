@@ -1,4 +1,4 @@
-import { expect, JOB, openVault, publish, test, writeJob } from "./support"
+import { askToPublish, expect, JOB, openVault, publish, test, writeJob } from "./support"
 
 /* This server allows 3 new vaults, 3 AI calls and 1 published page a day, and asks for an access code. */
 test.describe.configure({ mode: "serial" })
@@ -24,7 +24,7 @@ test.describe("with the code", () => {
     try {
       const theirs = await openVault(other.request)
       const job = await writeJob(other.request, theirs.vault, JOB.ux)
-      const answer = await other.request.post("/api/pages", { data: { applicationId: job.id, applicationVersion: job.version, indexable: false, confirmPublic: true } })
+      const answer = await askToPublish(other.request, job)
       expect(answer.status()).toBe(429)
       expect(await answer.json()).toMatchObject({ code: "daily_limit" })
 

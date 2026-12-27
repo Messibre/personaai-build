@@ -145,6 +145,9 @@ export async function setPaused(paused: boolean, kv: KV): Promise<void> {
 /** Set while a page the owner took down is still online because Vercel did not remove it. */
 export const stillOnlineKey = (id: string) => keys.flag(`page-still-online:${id}`)
 
+/** Set when the site owner took a page of this vault down. A second job with the same text must not bring it back. */
+export const blockedVaultKey = (vaultId: string) => keys.flag(`publishing-blocked:${sha256(vaultId)}`)
+
 /** Plain words for each state. The interface may show them as they are. */
 export const PAGE_MESSAGES: Record<PageStatus, string> = {
   building: "We are putting this page online. This usually takes less than a minute.",

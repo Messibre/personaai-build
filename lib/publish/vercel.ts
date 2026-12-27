@@ -12,7 +12,8 @@ export type FetchLike = (input: string, init: RequestInit) => Promise<Response>
 export class PublishError extends Error {
   constructor(
     message: string,
-    readonly code: "config" | "provider" | "auth",
+    /** no_answer: nobody knows whether it was done. */
+    readonly code: "config" | "provider" | "auth" | "no_answer",
   ) {
     super(message)
     this.name = "PublishError"
@@ -61,7 +62,7 @@ async function call(path: string, config: VercelConfig, init: { method?: string;
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
   } catch {
-    throw new PublishError("The publishing service could not be reached.", "provider")
+    throw new PublishError("The publishing service could not be reached.", "no_answer")
   }
   if (response.status === 401 || response.status === 403) {
     throw new PublishError("The publishing credentials were rejected for this team.", "auth")

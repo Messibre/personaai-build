@@ -1,6 +1,7 @@
-import { AppPage } from "@/components/site/app-page"
+import { Work } from "@/components/vault/work"
 
-/** Replaced by the product screens on this branch. */
+export const metadata = { title: "My work" }
+
 export default function VaultPage() {
-  return <AppPage title="My work">{null}</AppPage>
+  return <Work />
 }

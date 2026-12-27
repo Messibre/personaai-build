@@ -86,7 +86,7 @@ describe("checkBetaGate", () => {
 })
 
 describe("requireAdmin", () => {
-  const bearer = (token: string) => req({ authorization: `Bearer ${token}` })
+  const bearer = (token: string, headers: Record<string, string> = {}) => req({ authorization: `Bearer ${token}`, ...headers })
 
   it("is closed without a token, and limits wrong tries", async () => {
     vi.stubEnv("ADMIN_TOKEN", "")
@@ -94,7 +94,13 @@ describe("requireAdmin", () => {
     vi.stubEnv("ADMIN_TOKEN", "right")
     expect(await requireAdmin(bearer("right"))).toBeNull()
     for (let index = 0; index < 10; index++) expect((await requireAdmin(bearer("wrong")))?.status).toBe(401)
-    expect((await requireAdmin(bearer("right")))?.status).toBe(429)
+    // This client was right before, so somebody else's guesses from the same address do not lock it out.
+    expect(await requireAdmin(bearer("right"))).toBeNull()
+
+    const other = { "x-forwarded-for": "8.8.4.4" }
+    for (let index = 0; index < 10; index++) expect((await requireAdmin(bearer("wrong", other)))?.status).toBe(401)
+    expect((await requireAdmin(bearer("wrong", other)))?.status).toBe(429)
+    expect((await requireAdmin(bearer("right", other)))?.status).toBe(429)
   })
 })
 

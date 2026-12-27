@@ -99,7 +99,7 @@ export default function PrivacyPage() {
             <p>It is set when you start or open your private link. Without it, the site cannot know which work is yours. It lasts 30 days. There are no tracking cookies and no advertising.</p>
           </PublicRow>
           <PublicRow title="Things kept on your device" level={3}>
-            <p>Your choice of light or dark, an access code if you typed one, and text you typed but did not save yet, such as a posting. That text is gone when you close the tab.</p>
+            <p>Your choice of light or dark, whether the review keys are on, an access code if you typed one, and text you typed but did not save yet, such as a posting. That text is gone when you close the tab.</p>
           </PublicRow>
           <PublicRow title="Counting visits" level={3}>
             <p>Vercel Web Analytics counts visits to the start page, the quick fit check, this page and Help. It is not loaded on any page that shows your work.</p>

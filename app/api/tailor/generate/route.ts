@@ -2,7 +2,7 @@ import { withVault } from "@/lib/api/private-route"
 import { eventStream } from "@/lib/applications/event-stream"
 import { generateProblem, isKnownTask, runGenerateTask } from "@/lib/applications/generate-task"
 import { generateRequestSchema } from "@/lib/applications/requests"
-import { ONE_MINUTE_MS, withGuards } from "@/lib/security/guard"
+import { AI_PER_CLIENT, ONE_MINUTE_MS, withGuards } from "@/lib/security/guard"
 import { readValidatedBody, stageErrorResponse } from "@/lib/tailor/http"
 import { getTailorDeps } from "@/lib/tailor/wire"
 
@@ -21,4 +21,4 @@ async function handle(request: Request): Promise<Response> {
   })
 }
 
-export const POST = withGuards(handle, { route: "tailor/generate", max: 5, windowMs: ONE_MINUTE_MS, paid: true })
+export const POST = withGuards(handle, { route: "tailor/generate", max: 5, windowMs: ONE_MINUTE_MS, paid: true, daily: [AI_PER_CLIENT] })

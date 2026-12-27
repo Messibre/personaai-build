@@ -12,11 +12,13 @@ import { defineConfig, devices } from "@playwright/test"
  */
 const root = (process.env.BROWSER_TEST_DIR ??= fs.mkdtempSync(path.join(os.tmpdir(), "personaai-browser-")))
 
+const PORT = Number(process.env.BROWSER_TEST_PORT ?? 4311)
+
 export interface ServerInfo {
   port: number
   dir: string
 }
-export const SERVERS = { main: { port: 4311, dir: path.join(root, "main") }, faults: { port: 4312, dir: path.join(root, "faults") }, limits: { port: 4313, dir: path.join(root, "limits") } } satisfies Record<string, ServerInfo>
+export const SERVERS = { main: { port: PORT, dir: path.join(root, "main") }, faults: { port: PORT + 1, dir: path.join(root, "faults") }, limits: { port: PORT + 2, dir: path.join(root, "limits") } } satisfies Record<string, ServerInfo>
 
 function server({ port, dir }: ServerInfo, env: Record<string, string> = {}) {
   return {

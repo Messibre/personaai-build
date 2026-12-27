@@ -18,6 +18,9 @@ export type GuardOptions = {
 
 export const ONE_MINUTE_MS = 60_000
 
+/** All requests that may use the AI count together, so one person cannot use up the day for everyone. */
+export const AI_PER_CLIENT = { name: "ai", max: 100 }
+
 /** Per-client limits only, no access code. Passes extra route arguments (such as params) through. */
 export function withRateLimit<Rest extends unknown[]>(
   handler: RouteHandler<Rest>,

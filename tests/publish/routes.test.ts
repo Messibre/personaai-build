@@ -13,7 +13,7 @@ import { saveApplication } from "@/lib/applications/store"
 import { getKV, keys } from "@/lib/kv"
 import type { PageView } from "@/lib/schemas/page"
 import { startSession } from "@/lib/session/session"
-import { createVault, saveVault } from "@/lib/vault/repo"
+import { createVault, loadVault, saveVault } from "@/lib/vault/repo"
 import { loadAlexVault } from "../outputs/helpers"
 import { APP_A, checkedApplication, FakeVercel, PROVIDER_SECRET } from "./helpers"
 
@@ -32,7 +32,12 @@ function ask(method: string, url: string, body?: unknown, headers: Record<string
   })
 }
 const context = (id: string) => ({ params: Promise.resolve({ id }) })
-const good = { applicationId: APP_A, applicationVersion: 1, indexable: false, confirmPublic: true }
+const good = { applicationId: APP_A, applicationVersion: 1, indexable: false, confirmPublic: true, buildId: "0".repeat(16) }
+/** What the page sends after the user looked at the preview and agreed. */
+async function publishSeen(): Promise<Response> {
+  const { buildId } = (await (await preview(ask("POST", "/api/pages/preview", { applicationId: APP_A }))).json()) as { buildId: string }
+  return publish(ask("POST", "/api/pages", { ...good, buildId }))
+}
 const admin = { authorization: "Bearer owner-token" }
 
 beforeEach(async () => {
@@ -67,7 +72,7 @@ describe("the pages routes", () => {
     expect(seen.html).toContain("http://localhost/report?page=")
     expect(seen.publicInfo).toMatchObject({ name: "Alex Chen", address: null, indexable: false })
 
-    const answer = await publish(ask("POST", "/api/pages", good))
+    const answer = await publishSeen()
     expect(answer.status).toBe(202)
     expect(answer.headers.get("cache-control")).toBe("no-store")
     const { page } = (await answer.json()) as { page: PageView }
@@ -83,7 +88,7 @@ describe("the pages routes", () => {
   })
 
   it("answers 502 when a page could not be removed", async () => {
-    const { page } = (await (await publish(ask("POST", "/api/pages", good))).json()) as { page: PageView }
+    const { page } = (await (await publishSeen()).json()) as { page: PageView }
     vercel.mode = "refuse_delete"
     const answer = await removePage(ask("DELETE", `/api/pages/${page.id}`), context(page.id))
     expect(answer.status).toBe(502)
@@ -98,7 +103,8 @@ describe("the pages routes", () => {
     ["text", { ...good, text: "x" }],
     ["a vault id", { ...good, vaultId: "vault-internal-id-0001" }],
     ["no confirmation", { ...good, confirmPublic: false }],
-    ["no search engine choice", { applicationId: APP_A, applicationVersion: 1, confirmPublic: true }],
+    ["no search engine choice", { ...good, indexable: undefined }],
+    ["no sign of the preview", { ...good, buildId: undefined }],
     ["broken json", "{"],
     ["a huge body", { ...good, pad: "a".repeat(20_000) }],
   ])("refuses a publish body with %s", async (_name, body) => {
@@ -130,9 +136,18 @@ describe("the pages routes", () => {
   })
 })
 
+it("puts online only what the user looked at", async () => {
+  const { buildId } = (await (await preview(ask("POST", "/api/pages/preview", { applicationId: APP_A }))).json()) as { buildId: string }
+  const stored = await loadVault(vaultId)
+  if (!stored) throw new Error("no vault")
+  await saveVault({ ...stored.vault, person: { ...stored.vault.person, name: "Alexandra Chen" } }, stored.version)
+  const answer = await publish(ask("POST", "/api/pages", { ...good, buildId }))
+  expect([answer.status, vercel.deployed()]).toEqual([409, []])
+})
+
 describe("reports", () => {
   it("stores the page, the reason and the details, and nothing about the reporter", async () => {
-    const { page } = (await (await publish(ask("POST", "/api/pages", good))).json()) as { page: PageView }
+    const { page } = (await (await publishSeen()).json()) as { page: PageView }
     const answer = await report(ask("POST", "/api/report", { page: page.id, reason: "impersonation", details: "This is me." }, { "user-agent": "Reporter/1.0" }))
     expect(await answer.json()).toEqual({ ok: true })
     const [id] = await getKV().members(keys.reports)
@@ -178,7 +193,7 @@ describe("the owner's routes", () => {
     expect(await (await act({ action: "pause" })).json()).toEqual({ publishing: { allowed: true, paused: true } })
     expect(await (await publish(ask("POST", "/api/pages", good))).json()).toMatchObject({ code: "publishing_off" })
     await act({ action: "resume" })
-    const { page } = (await (await publish(ask("POST", "/api/pages", good))).json()) as { page: PageView }
+    const { page } = (await (await publishSeen()).json()) as { page: PageView }
 
     const all = await (await adminList(ask("GET", "/api/admin/pages", undefined, admin))).text()
     expect(JSON.parse(all)).toMatchObject({ pages: [{ id: page.id, stillOnline: false }] })

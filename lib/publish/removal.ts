@@ -3,7 +3,7 @@ import { pageUrl, type PageRecord } from "@/lib/schemas/page"
 import { loadVault, type StoredVault } from "@/lib/vault/repo"
 import { readBuildId } from "./html-guard"
 import { logCode, NOT_FOUND, pickHost, refuse, type PageResult, type PublishDeps } from "./service"
-import { changePage, createPage, DELETED_VAULT, everyPage, forgetPage, isPageId, lockPage, nameSlug, olderPageId, pagesOfVault, readPage, stillOnlineKey, toPageView } from "./store"
+import { blockedVaultKey, changePage, createPage, DELETED_VAULT, everyPage, forgetPage, isPageId, lockPage, nameSlug, olderPageId, pagesOfVault, readPage, stillOnlineKey, toPageView } from "./store"
 import { deleteProject, getDeployment, getProject, PublishError, searchProjects, type VercelProject } from "./vercel"
 
 const GONE_TRIES = 4
@@ -105,21 +105,54 @@ export async function removePagesForVault(vaultId: string, deps: PublishDeps): P
       await release?.()
     }
   }
+  await kv.del(blockedVaultKey(vaultId))
   if (older === "unknown") results.push({ url: "", jobTitle: OLDER_PAGE_TITLE, removed: false })
   return results
+}
+
+/** The address of a page that nobody opened since it was published. */
+async function findHost(page: PageRecord, deps: PublishDeps): Promise<string | undefined> {
+  if (page.host || !deps.vercel) return page.host
+  try {
+    const hosts = page.deploymentId ? (await getDeployment(page.deploymentId, deps.vercel)).hosts : []
+    return pickHost(page.projectName, hosts.length ? hosts : ((await getProject(page.projectName, deps.vercel))?.production?.hosts ?? []))
+  } catch (error) {
+    if (!(error instanceof PublishError)) throw error
+    logCode(error)
+    return undefined
+  }
 }
 
 /** For vault deletion when the user wants the pages to stay online. Nothing leads from them to the person any more. */
 export async function leavePagesOnline(vaultId: string, deps: PublishDeps): Promise<RemovedPage[]> {
   const older = await findOlderPages(vaultId, deps)
   const results: RemovedPage[] = []
-  for (const page of await pagesOfVault(vaultId, deps.kv)) {
-    if (page.status === "removed") await forgetPage(page, deps.kv)
-    else {
-      await keepForOwner(page, page.host, deps, page.status)
-      if (page.status !== "taken_down") results.push({ url: pageUrl(page) ?? "", jobTitle: page.jobTitle, removed: false })
+  for (const listed of await pagesOfVault(vaultId, deps.kv)) {
+    const release = await lockPage(listed.id, deps.kv, deps.wait, LOCK_TRIES)
+    try {
+      const page = await readPage(listed.id, deps.kv)
+      if (!page) continue
+      if (page.status === "removed") {
+        await forgetPage(page, deps.kv)
+        continue
+      }
+      let host = await findHost(page, deps)
+      if (page.status === "taken_down" || host) {
+        await keepForOwner(page, host, deps, page.status)
+        if (page.status !== "taken_down") results.push({ url: pageUrl({ host }) ?? "", jobTitle: page.jobTitle, removed: false })
+        continue
+      }
+      // Without an address nobody could ever find or remove it, so it does not stay.
+      const offline = await takeOffline(page, deps)
+      host = offline.host
+      if (offline.gone) await forgetPage(page, deps.kv)
+      else await keepForOwner(page, host, deps)
+      results.push({ url: pageUrl({ host }) ?? "", jobTitle: page.jobTitle, removed: offline.gone })
+    } finally {
+      await release?.()
     }
   }
+  await deps.kv.del(blockedVaultKey(vaultId))
   if (older === "unknown") results.push({ url: "", jobTitle: OLDER_PAGE_TITLE, removed: false })
   return results
 }
@@ -216,7 +249,7 @@ async function takeDownUnknown(host: string, deps: PublishDeps): Promise<PageRes
   return (await isGone(host, true, deps)) ? { ok: true, page: null } : refuse(502, "remove_failed", REMOVE_FAILED)
 }
 
-/** `target` is a page id or an address. The job can never be published again. */
+/** `target` is a page id or an address. The page never comes back, and its owner cannot publish until `allowPublishing`. */
 export async function takeDownPage(target: string, deps: PublishDeps): Promise<PageResult | { ok: true; page: null }> {
   const { kv } = deps
   const host = hostFrom(target)
@@ -226,6 +259,7 @@ export async function takeDownPage(target: string, deps: PublishDeps): Promise<P
   // The state goes first. A publish that is running right now sees it and removes its own work.
   const at = new Date(deps.now()).toISOString()
   await kv.set(stillOnlineKey(page.id), "1")
+  if (page.vaultId !== DELETED_VAULT) await kv.set(blockedVaultKey(page.vaultId), "1")
   await changePage(page.id, kv, (current) => ({ ...current, status: "taken_down", updatedAt: at }))
   const release = await lockPage(page.id, kv, deps.wait, LOCK_TRIES)
   try {
@@ -240,14 +274,22 @@ export async function takeDownPage(target: string, deps: PublishDeps): Promise<P
   }
 }
 
+export async function allowPublishing(pageId: string, deps: PublishDeps): Promise<PageResult> {
+  const page = await readPage(pageId, deps.kv)
+  if (!page) return NOT_FOUND
+  await deps.kv.del(blockedVaultKey(page.vaultId))
+  return { ok: true, page: toPageView(page) }
+}
+
 export async function adminPages(deps: PublishDeps) {
   const pages = await everyPage(deps.kv)
-  const flags = await deps.kv.mget(pages.map((page) => stillOnlineKey(page.id)))
+  const [flags, blocked] = await Promise.all([deps.kv.mget(pages.map((page) => stillOnlineKey(page.id))), deps.kv.mget(pages.map((page) => blockedVaultKey(page.vaultId)))])
   return pages.map((page, index) => ({
     ...toPageView(page),
     /** The owner needs it to finish a removal by hand in the Vercel dashboard. */
     projectName: page.projectName,
     vaultDeleted: page.vaultId === DELETED_VAULT,
     stillOnline: flags[index] !== null || page.status === "remove_failed",
+    publishingBlocked: page.status === "taken_down" && blocked[index] !== null,
   }))
 }
