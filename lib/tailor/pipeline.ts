@@ -1,3 +1,4 @@
+import { llmProblemText, type LLMProblemCode } from "@/lib/api/llm-problem"
 import type { Draft } from "@/lib/schemas/draft"
 import type { JobProfile, ProjectPick } from "@/lib/schemas/job"
 import type { Gap, Removed } from "@/lib/schemas/tailor"
@@ -16,7 +17,7 @@ export type TailorErrorCode =
   | "analyze_failed"
   | "rewrite_failed"
   | "check_failed"
-  | "ai_down"
+  | LLMProblemCode
   | "unavailable"
 
 export interface TailorError {
@@ -150,7 +151,10 @@ export async function generateStage(
     if (!rewrite.ok) {
       const kind = rewrite.error.kind === "llm" ? `llm:${rewrite.error.error.kind}` : rewrite.error.kind
       console.error(`[tailor] rewrite failed (${kind})`)
-      if (rewrite.error.kind === "llm") return fail("ai_down", "The writing service is not answering right now. Please try again in a few minutes.")
+      if (rewrite.error.kind === "llm") {
+        const { code, message } = llmProblemText(rewrite.error.error)
+        return fail(code, message)
+      }
       return fail("rewrite_failed", "We could not write the text for this job. Please try again.")
     }
     rewritten = rewrite.draft
@@ -159,7 +163,7 @@ export async function generateStage(
   }
 
   await onChecking()
-  const checked = await runCheck(deps, rewritten, input.vault, deps.llm, { jobTitle: input.job.title, onUnavailable: "use_exact_fact" })
+  const checked = await runCheck(deps, rewritten, input.vault, deps.llm, { jobTitle: input.job.title, onUnavailable: "use_exact_fact", replaceRejected: true })
   if (!checked) return fail("check_failed", "The fact check could not finish, so nothing was made. Please try again.")
 
   const draft: Draft = { ...checked.clean, projects: checked.clean.projects.filter((project) => project.sentences.length > 0) }

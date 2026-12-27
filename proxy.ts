@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { VAULT_ID_PATTERN } from "@/lib/schemas/vault"
+import { PUBLIC_PATHS } from "@/lib/site/paths"
 
 /*
  * Runs before every page and API route.
@@ -10,7 +11,7 @@ import { VAULT_ID_PATTERN } from "@/lib/schemas/vault"
  */
 
 /** Pages without personal content. Every other page counts as private, so a new page is safe by default. */
-const PUBLIC_PAGES = new Set(["/", "/job-match", "/privacy", "/help", "/report"])
+const PUBLIC_PAGES = new Set<string>([...PUBLIC_PATHS, "/report"])
 
 /** Where an old link goes after the vault is open. */
 const OLD_LINKS: Record<string, string> = { "/vault": "/vault", "/tailor": "/jobs/new" }

@@ -47,13 +47,13 @@ describe("getLLMClient", () => {
     expect(calls).toHaveLength(0)
   })
 
-  it("does not count the mock model, or a server without keys", async () => {
+  it("counts the mock model too, but not a server without keys", async () => {
     vi.stubEnv("MAX_DAILY_GEMINI_CALLS", "0")
     vi.stubEnv("GEMINI_API_KEY_1", "")
     expect(await getLLMClient().generate(ask)).toMatchObject({ error: { kind: "config" } })
     vi.stubEnv("LLM_PROVIDER", "mock")
     resetLLMClient()
-    expect((await getLLMClient().generate(ask)).ok).toBe(true)
+    expect(await getLLMClient().generate(ask)).toEqual({ ok: false, error: { kind: "daily_limit" } })
   })
 })
 

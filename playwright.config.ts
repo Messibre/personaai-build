@@ -7,8 +7,8 @@ import { defineConfig, devices } from "@playwright/test"
  * Real browser, real production build, no outside services: tests/browser/fakes.mjs stands in for GitHub,
  * Gemini and Vercel, and refuses every other host. Run `pnpm build` first.
  *
- * "phone" and "desktop" run the main journeys side by side. "faults" has its own server, because it breaks
- * the fakes on purpose, and runs one test at a time.
+ * "phone" and "desktop" run the main journeys side by side. "faults" and "limits" have their own
+ * servers, because they break the fakes or use up the limits on purpose, and run one test at a time.
  */
 const root = (process.env.BROWSER_TEST_DIR ??= fs.mkdtempSync(path.join(os.tmpdir(), "personaai-browser-")))
 
@@ -16,7 +16,7 @@ export interface ServerInfo {
   port: number
   dir: string
 }
-export const SERVERS = { main: { port: 4311, dir: path.join(root, "main") }, faults: { port: 4312, dir: path.join(root, "faults") } } satisfies Record<string, ServerInfo>
+export const SERVERS = { main: { port: 4311, dir: path.join(root, "main") }, faults: { port: 4312, dir: path.join(root, "faults") }, limits: { port: 4313, dir: path.join(root, "limits") } } satisfies Record<string, ServerInfo>
 
 function server({ port, dir }: ServerInfo, env: Record<string, string> = {}) {
   return {
@@ -50,9 +50,14 @@ export default defineConfig({
   reporter: [["list"]],
   use: { trace: "off", screenshot: "only-on-failure" },
   projects: [
-    { name: "phone", testIgnore: "faults.spec.ts", use: { ...devices["Pixel 7"], baseURL: `http://localhost:${SERVERS.main.port}` } },
-    { name: "desktop", testIgnore: "faults.spec.ts", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, baseURL: `http://localhost:${SERVERS.main.port}` } },
+    { name: "phone", testIgnore: ["faults.spec.ts", "limits.spec.ts"], use: { ...devices["Pixel 7"], baseURL: `http://localhost:${SERVERS.main.port}` } },
+    { name: "desktop", testIgnore: ["faults.spec.ts", "limits.spec.ts"], use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, baseURL: `http://localhost:${SERVERS.main.port}` } },
     { name: "faults", testMatch: "faults.spec.ts", workers: 1, use: { ...devices["Pixel 7"], baseURL: `http://localhost:${SERVERS.faults.port}` } },
+    { name: "limits", testMatch: "limits.spec.ts", workers: 1, use: { ...devices["Pixel 7"], baseURL: `http://localhost:${SERVERS.limits.port}` } },
   ],
-  webServer: [server(SERVERS.main), server(SERVERS.faults)],
+  webServer: [
+    server(SERVERS.main),
+    server(SERVERS.faults),
+    server(SERVERS.limits, { MAX_DAILY_NEW_VAULTS: "3", MAX_DAILY_PUBLISHES: "1", MAX_DAILY_GEMINI_CALLS: "3", BETA_ACCESS_CODE: "code-for-tests" }),
+  ],
 })

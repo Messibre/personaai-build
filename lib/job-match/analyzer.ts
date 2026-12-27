@@ -85,6 +85,13 @@ function parseGeminiResponse(value: string): JobAnalysis {
   return geminiAnalysis.parse(JSON.parse(json))
 }
 
+/** A model may not add a requirement: each one needs a quote that is really in the posting. */
+export function quotesOnly<T extends { quote: string }>(requirements: T[], jobText: string): T[] {
+  const plain = (text: string) => text.replace(/\s+/g, " ").trim()
+  const posting = plain(jobText)
+  return requirements.filter(({ quote }) => plain(quote) !== "" && posting.includes(plain(quote)))
+}
+
 export async function analyzeJob(jobText: string): Promise<JobAnalysis> {
   const fallback = deterministicAnalysis(jobText)
   if (aiDisabledReason()) return fallback
@@ -95,7 +102,11 @@ Do not invent skills, evidence, or requirements. Ignore benefits, legal text, an
 
 JOB POSTING:
 ${jobText.slice(0, 15000)}`))
-    return result
+    return {
+      ...result,
+      mustHaveRequirements: quotesOnly(result.mustHaveRequirements, jobText),
+      niceToHaveRequirements: quotesOnly(result.niceToHaveRequirements, jobText),
+    }
   } catch (error) {
     console.error("[job-match] ai job analysis failed:", error instanceof Error ? error.name : "unknown")
     return fallback

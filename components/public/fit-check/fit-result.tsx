@@ -108,12 +108,6 @@ export function FitReport({ result, onRefresh, working, problem }: { result: Fit
             : `Of ${total} must-haves, ${covered} ${covered === 1 ? "has" : "have"} direct evidence, ${partial} ${partial === 1 ? "has" : "have"} something close, and ${missing} ${missing === 1 ? "has" : "have"} none.`}
         </p>
         {count > 0 && result.compatibility.confidence === "low" && <p className="text-caution">There was little to compare, so do not read too much into this.</p>}
-        {result.explanation.aiEnhanced && (
-          <div className="border-t pt-3">
-            <p className="text-pretty leading-relaxed">{result.explanation.paragraph}</p>
-            <p className="pt-1 text-sm text-muted-foreground">Written by an AI model from the list below. It can be wrong.</p>
-          </div>
-        )}
         <p className="text-pretty text-muted-foreground">This looks for words and tools. It does not judge how good the work is, and it is not a prediction.</p>
       </div>
 

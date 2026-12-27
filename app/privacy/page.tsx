@@ -17,7 +17,7 @@ const STORED = [
   { what: "Your public pages", detail: "The address of each page, the job title and company, and whether the page is live. The page itself is public.", how: "The page stays up until you take it down. A short record of the page can stay after that." },
   { what: "Your private link", detail: "Only a hash: a fingerprint that cannot be turned back into the link.", how: "Until you make a new link or delete your work." },
   { what: "Browsers you opened", detail: "A hash of the cookie, so the site knows which work to show.", how: "30 days." },
-  { what: "Quick fit check", detail: "The posting, and the lines from public repositories and from your resume that were compared with it.", how: "24 hours." },
+  { what: "Quick fit check", detail: "The job title, one thing that was missing, and the names of the public projects that fit. The posting and your resume are not saved.", how: "24 hours." },
   { what: "Limits on use", detail: "A hash of your internet address and a count, so that one visitor cannot use up the service.", how: "Until the limit starts again. That is a day at most." },
   { what: "Reports about a page", detail: "The page, the reason and the text you wrote.", how: "180 days. Nothing about you is saved with it, except what you write yourself." },
 ] as const
@@ -76,7 +76,7 @@ export default function PrivacyPage() {
               <li>the posting, or what the posting asks for, and your confirmed facts, to write and check a draft</li>
               <li>your resume text, when you import a resume</li>
               <li>the text of a project, when you ask for suggested answers about it</li>
-              <li>parts of the posting and matching lines from your repositories and resume, when the quick fit check is set up to use it</li>
+              <li>the posting, when the quick fit check is set up to use it</li>
             </ul>
             <p>Facts you did not confirm are not used to write a draft.</p>
           </PublicRow>
@@ -99,7 +99,7 @@ export default function PrivacyPage() {
             <p>It is set when you start or open your private link. Without it, the site cannot know which work is yours. It lasts 30 days. There are no tracking cookies and no advertising.</p>
           </PublicRow>
           <PublicRow title="Things kept on your device" level={3}>
-            <p>Your choice of light or dark, an access code if you typed one, and what you typed in the quick fit check. That text is gone when you close the tab.</p>
+            <p>Your choice of light or dark, an access code if you typed one, and text you typed but did not save yet, such as a posting. That text is gone when you close the tab.</p>
           </PublicRow>
           <PublicRow title="Counting visits" level={3}>
             <p>Vercel Web Analytics counts visits to the start page, the quick fit check, this page and Help. It is not loaded on any page that shows your work.</p>
@@ -114,7 +114,7 @@ export default function PrivacyPage() {
             <p>Settings gives you one file with your saved work, your jobs and your pages.</p>
           </PublicRow>
           <PublicRow title="Delete" level={3}>
-            <p>You can delete one job, or all your work at once. When you delete everything, you choose whether your public pages are taken down too. A deletion cannot be undone.</p>
+            <p>You can delete one job, or all your work at once. When you delete everything, you choose whether your public pages are taken down too. If you leave them online, we keep only their addresses, so that the owner of this site can still take them down. A deletion cannot be undone.</p>
             <p>You need your private link, or a browser that still opens your work. Without it we cannot tell which work is yours.</p>
           </PublicRow>
           <p className="border-t pt-5">
