@@ -123,11 +123,21 @@ export function saveOldVault({ dir }: ServerInfo, vault: Vault = confirmed(sampl
   return id
 }
 
+/** Other tests run at the same time and delete their own files. A file that is gone holds nothing. */
+function readIfThere(file: string): string {
+  try {
+    return fs.readFileSync(file, "utf8")
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return ""
+    throw error
+  }
+}
+
 /** Every byte the app has stored, to prove that something is really gone. */
 export function storedText({ dir }: ServerInfo): string {
   const root = path.join(dir, "data")
   return fs.readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && !entry.name.endsWith(".tmp"))
-    .map((entry) => `${entry.name}\n${fs.readFileSync(path.join(entry.parentPath, entry.name), "utf8")}`)
+    .map((entry) => `${entry.name}\n${readIfThere(path.join(entry.parentPath, entry.name))}`)
     .join("\n")
 }
