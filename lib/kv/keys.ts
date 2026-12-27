@@ -11,6 +11,8 @@ export const keys = {
   /** Private link: hash of the secret -> vault id. */
   link: (secretHash: string) => `v2:link:${secretHash}`,
   session: (tokenHash: string) => `v2:session:${tokenHash}`,
+  /** Hashes of the cookies opened for one vault, so they can be deleted with it. */
+  sessions: (vaultId: string) => `v2:sessions:${vaultId}`,
   application: (vaultId: string, id: string) => `v2:app:${vaultId}:${id}`,
   applications: (vaultId: string) => `v2:apps:${vaultId}`,
   /** One long task, so a retry finds the first result instead of paying twice. */

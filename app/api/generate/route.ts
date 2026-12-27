@@ -1,4 +1,5 @@
-import { ONE_MINUTE_MS, withGuards } from "@/lib/security/guard"
+import { legacyEnabled } from "@/lib/security/deployment"
+import { ONE_MINUTE_MS, whenEnabled, withGuards } from "@/lib/security/guard"
 import type { GitHubProfile, GitHubRepo, PortfolioConfig, AIProject, AIGeneratedContent } from "@/lib/types"
 import { buildPortfolioHtml } from "@/lib/templates"
 import { getLLMClient } from "@/lib/llm"
@@ -111,7 +112,7 @@ function buildFallbackAboutMe(profile: GitHubProfile, repos: GitHubRepo[]): stri
 // The generate payload carries a base64 photo, so allow more than the 1 MB default.
 const MAX_GENERATE_BODY_BYTES = 8 * 1024 * 1024
 
-export const POST = withGuards(handlePost, { route: "generate", max: 5, windowMs: ONE_MINUTE_MS })
+export const POST = whenEnabled(legacyEnabled, withGuards(handlePost, { route: "generate", max: 5, windowMs: ONE_MINUTE_MS }))
 
 async function handlePost(request: Request): Promise<Response> {
   try {
@@ -160,7 +161,7 @@ async function handlePost(request: Request): Promise<Response> {
 
     return Response.json({ html, title: `${data.github.profile.name || data.github.profile.username} - Portfolio` })
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to generate portfolio"
-    return Response.json({ error: message }, { status: 500 })
+    console.error("[generate] failed error=" + (err instanceof Error ? err.name : "unknown"))
+    return Response.json({ error: "Failed to generate portfolio. Please try again." }, { status: 500 })
   }
 }

@@ -2,13 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { mergeImport } from "@/lib/ingest/merge"
 import { confirmAnswer } from "@/lib/questions/confirm"
 import type { Draft } from "@/lib/schemas/draft"
-import type { Project, Vault } from "@/lib/schemas/vault"
-import { confirmFact, createEmptyVault } from "@/lib/vault/ops"
-import { COLOR_SCHEME, JOBS, TEMPLATE, isolatedEnv, json, postRequest, scriptedLLM } from "../helpers/e2e"
+import type { ApplicationView } from "@/lib/applications/requests"
+import type { Project } from "@/lib/schemas/vault"
+import { confirmFact } from "@/lib/vault/ops"
+import { type Analysis, JOBS, finishedId, generateBody, isolatedEnv, json, openBrowser, postRequest, scriptedLLM } from "../helpers/e2e"
 
 const holder = vi.hoisted(() => ({ client: undefined as unknown }))
 vi.mock("@/lib/llm", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/llm")>()), getLLMClient: () => holder.client }))
 
+import { GET as readApplication } from "@/app/api/applications/[id]/route"
 import { POST as importRepos } from "@/app/api/import/repos/route"
 import { POST as draftQuestions } from "@/app/api/questions/draft/route"
 import { POST as analyze } from "@/app/api/tailor/analyze/route"
@@ -74,7 +76,7 @@ describe("J2: GitHub user imports repos, answers questions and tailors twice", (
     const calls = stubGitHub()
     const response = await importRepos(postRequest("/api/import/repos", { username: USER, repoNames: [...REPOS, "seventh"] }))
     expect(response.status).toBe(400)
-    expect(await json(response)).toEqual({ error: "Import at most 6 repositories at a time." })
+    expect(await json(response)).toEqual({ error: "Import at most 6 repositories at a time.", code: "invalid_body" })
     expect(calls).toHaveLength(0)
   })
 
@@ -102,11 +104,12 @@ describe("J2: GitHub user imports repos, answers questions and tailors twice", (
     expect(broken.sourceSnapshot?.readme ?? "").toBe("")
     for (const fact of projects.flatMap((p) => p.facts)) expect(fact.confirmed).toBe(false)
 
-    let vault: Vault = mergeImport(createEmptyVault("Dana Ortiz"), { projects, githubUsername: USER })
+    const browser = await openBrowser("Dana Ortiz")
+    let vault = await browser.save((empty) => mergeImport(empty, { projects, githubUsername: USER }))
     const lead = vault.projects.find((p) => p.name === LEAD_REPO)!
 
     // Three-question drafts: verified evidence survives, hallucinated evidence is downgraded.
-    const drafted = await draftQuestions(postRequest("/api/questions/draft", { project: lead }))
+    const drafted = await browser.call(draftQuestions, "POST", "/api/questions/draft", { projectId: lead.id })
     expect(drafted.status).toBe(200)
     const { drafts } = await json<{ drafts: Array<{ questionId: string; status: string; evidence?: string; followUp?: string }> }>(drafted)
     expect(drafts.map((d) => [d.questionId, d.status])).toEqual([
@@ -121,7 +124,8 @@ describe("J2: GitHub user imports repos, answers questions and tailors twice", (
     vault = confirmAnswer(vault, lead.id, "hard", { text: "Keyword search missed synonyms, so ranking moved to pgvector embeddings.", edited: false, evidence: HARD_EVIDENCE })
     vault = confirmAnswer(vault, lead.id, "decided", { text: "Kept every chart operable by keyboard and announced updates to screen readers.", edited: true })
     const descriptionFact = vault.projects.find((p) => p.id === lead.id)!.facts.find((f) => f.kind === "built" && f.source === "github")!
-    vault = confirmFact(vault, descriptionFact.id)
+    const confirmed = confirmFact(vault, descriptionFact.id)
+    vault = await browser.save(() => confirmed)
     const leadFacts = vault.projects.find((p) => p.id === lead.id)!.facts
     expect(leadFacts.find((f) => f.id.startsWith("answer-hard"))).toMatchObject({ source: "ai-draft", evidence: HARD_EVIDENCE, confirmed: true })
     expect(leadFacts.find((f) => f.id.startsWith("answer-decided"))).toMatchObject({ source: "user", confirmed: true })
@@ -130,17 +134,14 @@ describe("J2: GitHub user imports repos, answers questions and tailors twice", (
     // Tailor for two postings: the same project leads, but with a different lead fact.
     const leads: string[] = []
     for (const posting of [JOBS.ai, JOBS.ux]) {
-      const analyzed = await analyze(postRequest("/api/tailor/analyze", { vault, postingText: posting }))
+      const analyzed = await browser.call(analyze, "POST", "/api/tailor/analyze", { postingText: posting })
       expect(analyzed.status).toBe(200)
-      const analysis = await json<{ job: unknown; picks: Array<{ projectId: string }> }>(analyzed)
+      const analysis = await json<Analysis>(analyzed)
       expect(analysis.picks[0].projectId).toBe(lead.id)
 
-      const generated = await generate(
-        postRequest("/api/tailor/generate", { vault, job: analysis.job, picks: analysis.picks, template: TEMPLATE, colorScheme: COLOR_SCHEME }),
-      )
-      expect(generated.status).toBe(200)
-      const output = await json<{ draft: Draft }>(generated)
-      const sentence = leadSentence(output.draft, lead.id)
+      const id = await finishedId(await browser.call(generate, "POST", "/api/tailor/generate", generateBody(vault, analysis, posting)))
+      const { application } = await json<{ application: ApplicationView }>(await browser.call(readApplication, "GET", `/api/applications/${id}`))
+      const sentence = leadSentence(application.draft, lead.id)
       expect(sentence).toBeTruthy()
       leads.push(sentence!)
     }

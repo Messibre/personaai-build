@@ -1,6 +1,7 @@
 import type { Draft, Sentence } from "@/lib/schemas/draft"
 import type { JobProfile, ProjectPick } from "@/lib/schemas/job"
 import type { Vault } from "@/lib/schemas/vault"
+import { usableVault } from "@/lib/vault/usable"
 import { e, safeUrl } from "@/lib/templates/shared/escape"
 import { jobKeywordWords, keywordOverlap, skillMatchesKeywords, stableSortByScore } from "./keywords"
 
@@ -88,7 +89,8 @@ function formatDates(start: string | undefined, end: string | undefined): string
   return undefined
 }
 
-export function buildResumeModel({ vault, draft, job, picks }: BuildResumeModelInput): ResumeModel {
+export function buildResumeModel({ vault: whole, draft, job, picks }: BuildResumeModelInput): ResumeModel {
+  const vault = usableVault(whole)
   const keywords = jobKeywordWords(job)
 
   const links: ResumeLink[] = []
@@ -123,7 +125,7 @@ export function buildResumeModel({ vault, draft, job, picks }: BuildResumeModelI
   }
 
   const experience: ResumeRole[] = vault.experience.map((role) => {
-    const confirmed = role.facts.filter((fact) => fact.confirmed && clean(fact.text))
+    const confirmed = role.facts.filter((fact) => clean(fact.text))
     const ordered = stableSortByScore(confirmed, (fact) => keywordOverlap(fact.text, keywords))
     return {
       company: clean(role.company),
@@ -137,7 +139,7 @@ export function buildResumeModel({ vault, draft, job, picks }: BuildResumeModelI
   const confirmedSkills: string[] = []
   for (const skill of vault.skills) {
     const name = clean(skill.name)
-    if (!skill.confirmed || !name || seenSkills.has(name.toLowerCase())) continue
+    if (!name || seenSkills.has(name.toLowerCase())) continue
     seenSkills.add(name.toLowerCase())
     confirmedSkills.push(name)
   }

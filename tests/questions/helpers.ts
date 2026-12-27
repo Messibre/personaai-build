@@ -20,6 +20,7 @@ export function makeProject(overrides: Partial<Project> = {}): Project {
     id: "proj_canvas-flow",
     name: "canvas-flow",
     techs: ["TypeScript", "WebGL", "React"],
+    detailsConfirmed: true,
     facts: [
       {
         id: "fact_built",

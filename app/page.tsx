@@ -1,97 +1,112 @@
 import Link from "next/link"
+import type { ReactNode } from "react"
+import { FollowFact } from "@/components/landing/follow-fact"
+import { Proof } from "@/components/landing/proof"
+import { SampleResult } from "@/components/landing/sample-result"
+import { JsonLd } from "@/components/public/json-ld"
+import { textLink } from "@/components/public/public-page"
+import { PublicFooter } from "@/components/site/public-footer"
+import { PublicHeader } from "@/components/site/public-header"
 import { Button } from "@/components/ui/button"
-import { ThemeToggle } from "@/components/theme-toggle"
+import { webApplicationData } from "@/lib/seo/json-ld"
+import { publicMetadata } from "@/lib/seo/metadata"
 
-const STEPS = [
-  {
-    title: "Put your work in once",
-    body: "Import your GitHub repositories and resume into a vault. You confirm every fact before it can be used.",
-  },
-  {
-    title: "Paste a job posting",
-    body: "We read what the role asks for and pick the projects from your vault that fit it best.",
-  },
-  {
-    title: "Get a page, a resume and a note",
-    body: "A portfolio page, a resume and a short note, each written for that exact role from your confirmed facts.",
-  },
-]
+const DESCRIPTION =
+  "Save your real work once. Paste a job posting. Get a portfolio page, a resume and a short note for that job, built from facts you confirmed."
 
-const PROMISES = [
-  { title: "Picks the projects that fit", body: "Only the work relevant to the role is put first." },
-  { title: "Never invents anything", body: "If you did not do it, it does not appear. Every claim traces back to a fact you confirmed." },
-  { title: "Tells you about the gaps", body: "When the job asks for something you do not have, you are told rather than left to guess." },
-]
+export const generateMetadata = () =>
+  publicMetadata({ path: "/", title: "PersonaAI: a page, resume and note for each job, from your own facts", description: DESCRIPTION })
+
+const START = "Start with your work"
+
+function PlainList({ items }: { items: readonly { lead: string; text: ReactNode }[] }) {
+  return (
+    <ul className="flex flex-col">
+      {items.map(({ lead, text }) => (
+        <li key={lead} className="border-t py-4 text-pretty leading-relaxed">
+          <strong className="font-semibold">{lead}</strong> <span className="text-muted-foreground">{text}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-4">
-        <span className="text-lg font-semibold tracking-tight">PersonaAI</span>
-        <nav aria-label="Main" className="flex items-center gap-4 text-sm text-muted-foreground">
-          <Link href="/job-match" className="transition-colors hover:text-foreground">
-            Quick fit check
-          </Link>
-          <ThemeToggle />
-        </nav>
-      </header>
-
-      <main className="mx-auto flex w-full max-w-5xl flex-col gap-16 px-4 pb-20 pt-10 sm:pt-16">
-        <section aria-labelledby="hero-heading" className="flex flex-col gap-6">
-          <h1 id="hero-heading" className="max-w-3xl text-balance text-4xl font-semibold leading-tight sm:text-5xl">
-            Tailor one body of work to every job you apply for
+    <>
+      <PublicHeader />
+      <main id="main">
+        <JsonLd data={webApplicationData(DESCRIPTION)} />
+        <div className="mx-auto flex max-w-5xl flex-col gap-x-12 gap-y-3 px-4 pb-5 pt-2 sm:px-6 md:gap-y-8 md:pb-10 md:pt-8 lg:flex-row lg:items-end lg:justify-between">
+          <h1 className="text-[clamp(1.75rem,8.7vw,2.125rem)] leading-[1.1] tracking-tight sm:text-5xl lg:shrink-0 lg:text-[3.5rem]">
+            Write to each job. <br />
+            Say only what you did.
           </h1>
-          <p className="max-w-2xl text-pretty text-lg leading-relaxed text-muted-foreground">
-            Keep your projects and experience in one place. For each role, get a portfolio page, resume and short note
-            that lead with the work that matters to that employer.
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button asChild size="lg">
-              <Link href="/vault">Start your vault</Link>
-            </Button>
-            <Button asChild size="lg" variant="outline">
-              <Link href="/tailor">Tailor to a job</Link>
-            </Button>
+          <div className="flex max-w-md flex-col gap-3 md:gap-4 lg:max-w-sm">
+            <p className="text-pretty leading-snug text-muted-foreground md:text-lg md:leading-relaxed">
+              Save your work once. Paste a posting. Get a page, a resume and a note, built from facts you confirmed.
+            </p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <Button asChild size="lg" className="px-4 text-base md:px-5">
+                <Link href="/start">{START}</Link>
+              </Button>
+              <Link href="/vault" className={`${textLink} inline-flex min-h-11 items-center`}>
+                Open saved work
+              </Link>
+            </div>
           </div>
-        </section>
+        </div>
+        <Proof />
 
-        <section aria-labelledby="how-heading" className="flex flex-col gap-6">
-          <h2 id="how-heading" className="text-2xl font-semibold">
-            How it works
-          </h2>
-          <ol className="flex flex-col gap-4 md:flex-row">
-            {STEPS.map((step, index) => (
-              <li key={step.title} className="flex flex-1 flex-col gap-2 rounded-lg border border-border bg-card p-5">
-                <span className="text-sm font-medium text-muted-foreground">Step {index + 1}</span>
-                <h3 className="text-lg font-semibold">{step.title}</h3>
-                <p className="text-pretty leading-relaxed text-muted-foreground">{step.body}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <div className="mx-auto flex max-w-5xl flex-col gap-24 px-4 pb-24 pt-20 sm:px-6 md:gap-32 md:pb-32 md:pt-28">
+          <FollowFact />
+          <SampleResult />
 
-        <section aria-labelledby="promises-heading" className="flex flex-col gap-6">
-          <h2 id="promises-heading" className="text-2xl font-semibold">
-            Three promises
-          </h2>
-          <ul className="flex flex-col gap-4 md:flex-row">
-            {PROMISES.map((promise) => (
-              <li key={promise.title} className="flex flex-1 flex-col gap-2 border-t border-border pt-4">
-                <h3 className="text-lg font-semibold">{promise.title}</h3>
-                <p className="text-pretty leading-relaxed text-muted-foreground">{promise.body}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
+          <div className="grid gap-x-16 gap-y-16 md:grid-cols-2">
+            <section aria-labelledby="limits" className="flex flex-col gap-5">
+              <h2 id="limits" className="text-3xl leading-tight tracking-tight">
+                What it cannot do
+              </h2>
+              <PlainList
+                items={[
+                  { lead: "It does not verify your facts.", text: "“Confirmed by you” means that you said so. Nobody else looked." },
+                  { lead: "The check can be wrong.", text: "It can take out a true sentence, and it can miss a small exaggeration. Read everything before you send it." },
+                  { lead: "It does not apply for you.", text: "It writes. You send." },
+                  { lead: "It is a free beta.", text: "Things can change or stop working. The owner of this site may ask you for an access code." },
+                ]}
+              />
+            </section>
+            <section aria-labelledby="data" className="flex flex-col gap-5">
+              <h2 id="data" className="text-3xl leading-tight tracking-tight">
+                What happens to your data
+              </h2>
+              <PlainList
+                items={[
+                  { lead: "You get one private link, not an account.", text: "Anyone who has the link can open your work. If you lose it, we cannot recover it." },
+                  { lead: "Your work stays until you delete it.", text: "You can download it or delete it in Settings." },
+                  { lead: "Google Gemini writes the drafts.", text: "It gets the posting, your confirmed facts, and your resume text when you import it." },
+                  { lead: "No tracking cookies.", text: "Visits are counted on public pages only." },
+                ]}
+              />
+              <p>
+                <Link href="/privacy" className={`${textLink} inline-flex min-h-11 items-center`}>
+                  Read what is stored, where and for how long
+                </Link>
+              </p>
+            </section>
+          </div>
+
+          <section aria-labelledby="begin" className="flex flex-col items-start gap-6">
+            <h2 id="begin" className="max-w-2xl text-4xl leading-tight tracking-tight sm:text-5xl">
+              Have a resume and a posting? That is enough.
+            </h2>
+            <Button asChild size="lg" className="px-5">
+              <Link href="/start">{START}</Link>
+            </Button>
+          </section>
+        </div>
       </main>
-
-      <footer className="mx-auto w-full max-w-5xl px-4 pb-10 text-sm text-muted-foreground">
-        Looking for the old generic builder?{" "}
-        <Link href="/legacy" className="underline underline-offset-4">
-          Open the legacy generator
-        </Link>
-        .
-      </footer>
-    </div>
+      <PublicFooter />
+    </>
   )
 }

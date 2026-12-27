@@ -18,11 +18,7 @@ export interface LedgerRequirement {
 }
 
 export interface EvidenceLedger {
-  analysisId: string
-  createdAt: string
-  expiresAt: number
   roleTitle: string
-  jobText: string
   values: string[]
   evidence: LedgerEvidence[]
   requirements: LedgerRequirement[]
@@ -31,8 +27,6 @@ export interface EvidenceLedger {
 }
 
 export function createLedger(
-  analysisId: string,
-  jobText: string,
   analysis: JobAnalysis,
   checks: RequirementCheck[],
   selectedProjects: SelectedProject[],
@@ -53,11 +47,7 @@ export function createLedger(
     snippet: item.snippet.slice(0, 300),
   }))
   return {
-    analysisId,
-    createdAt: new Date().toISOString(),
-    expiresAt: Date.now() + 24 * 60 * 60 * 1000,
     roleTitle: analysis.roleTitle,
-    jobText: jobText.slice(0, 15000),
     values: analysis.values,
     evidence,
     requirements,

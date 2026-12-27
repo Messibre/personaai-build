@@ -48,16 +48,30 @@ function readToken(request: Request): string | null {
 
 /** Returns the Set-Cookie value. The link record must exist already. */
 export async function startSession(request: Request, session: Session, kv: KV = getKV()): Promise<string> {
+  const previous = readToken(request)
+  if (previous) await kv.del(keys.session(sha256(previous)))
   const token = createSecret()
   await kv.set(keys.session(sha256(token)), JSON.stringify(session), { ttlSeconds: SESSION_SECONDS })
+  await kv.addToSet(keys.sessions(session.vaultId), sha256(token))
   return cookie(request, token, SESSION_SECONDS)
 }
 
-/** Forgets this device. Returns the Set-Cookie value that clears the cookie. */
-export async function endSession(request: Request, kv: KV = getKV()): Promise<string> {
+/** Forgets this device. Returns the Set-Cookie value that clears the cookie, also when storage is down. */
+export async function endSession(request: Request, kv?: KV): Promise<string> {
   const token = readToken(request)
-  if (token) await kv.del(keys.session(sha256(token)))
+  try {
+    if (token) await (kv ?? getKV()).del(keys.session(sha256(token)))
+  } catch (error) {
+    if (!(error instanceof StorageError)) throw error
+    console.error(`[session] could not be deleted code=${error.code}`)
+  }
   return cookie(request, "", 0)
+}
+
+/** Closes the vault on every device. */
+export async function endAllSessions(vaultId: string, kv: KV = getKV()): Promise<void> {
+  const hashes = await kv.members(keys.sessions(vaultId))
+  await kv.del(...hashes.map((hash) => keys.session(hash)), keys.sessions(vaultId))
 }
 
 export async function readSession(request: Request, kv: KV = getKV()): Promise<Session | null> {
@@ -65,10 +79,10 @@ export async function readSession(request: Request, kv: KV = getKV()): Promise<S
   if (!token) return null
   const raw = await kv.get(keys.session(sha256(token)))
   if (raw === null) return null
-  const session = JSON.parse(raw) as Session
-  const link = await kv.get(keys.link(session.linkHash))
-  if (link === null || (JSON.parse(link) as { vaultId?: string }).vaultId !== session.vaultId) return null
-  return session
+  const { vaultId, linkHash } = JSON.parse(raw) as Session
+  const link = await kv.get(keys.link(linkHash))
+  if (link === null || (JSON.parse(link) as { vaultId?: string }).vaultId !== vaultId) return null
+  return { vaultId, linkHash }
 }
 
 const NO_STORE = { "Cache-Control": "no-store" }
@@ -87,12 +101,16 @@ export function isCrossSite(request: Request): boolean {
   return !URL.canParse(origin) || new URL(origin).host !== host
 }
 
+export function crossSiteResponse(): Response {
+  return privateJson({ error: "This request came from another site.", code: "cross_site" }, { status: 403 })
+}
+
 export type SessionResult = { ok: true; session: Session } | { ok: false; response: Response }
 
 /** Use at the top of every private route. */
 export async function requireSession(request: Request, kv?: KV): Promise<SessionResult> {
   const refuse = (status: number, code: string, error: string): SessionResult => ({ ok: false, response: privateJson({ error, code }, { status }) })
-  if (isCrossSite(request)) return refuse(403, "cross_site", "This request came from another site.")
+  if (isCrossSite(request)) return { ok: false, response: crossSiteResponse() }
   let session: Session | null
   try {
     session = await readSession(request, kv ?? getKV())

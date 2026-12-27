@@ -1,48 +1,14 @@
 import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 import { buildPortfolioHtml } from "../../lib/templates"
 import { personas, type PersonaId } from "../../fixtures/personas"
-import type { PortfolioConfig, SectionId, TemplateStyle } from "../../lib/types"
+import type { PortfolioConfig, TemplateStyle } from "../../lib/types"
+import { ALL_SECTIONS, TEMPLATES } from "./helpers"
 
 const GOLDEN_PATH = path.join(import.meta.dirname, "golden.json")
 const UPDATE = process.env.UPDATE_GOLDEN === "1"
-
-// Footers render "Updated <Month Year>" and "© <year>"; freeze the clock so hashes are stable.
-// Mid-month at noon UTC keeps the rendered month identical in every timezone.
-const FROZEN_NOW = new Date("2026-06-15T12:00:00Z")
-
-const TEMPLATES: TemplateStyle[] = [
-  "bold-portrait",
-  "typographic",
-  "split-editorial",
-  "pastel-creative",
-  "designer-coder",
-  "minimal-clean",
-  "brutalist",
-  "glassmorphism",
-  "terminal",
-  "liquid-glass",
-  "cyberpunk-noir",
-  "bento-grid",
-  "spotlight-dark",
-  "swiss-editorial",
-  "gradient-aurora",
-]
-
-const ALL_SECTIONS: SectionId[] = [
-  "about",
-  "skills",
-  "projects",
-  "experience",
-  "github-stats",
-  "testimonials",
-  "contact",
-  "now",
-  "education",
-  "writing",
-]
 
 const PERSONA_IDS = Object.keys(personas) as PersonaId[]
 
@@ -79,13 +45,7 @@ describe("template golden output", () => {
   const golden = readGolden()
   const computed: Record<string, string> = {}
 
-  beforeAll(() => {
-    vi.useFakeTimers({ toFake: ["Date"] })
-    vi.setSystemTime(FROZEN_NOW)
-  })
-
   afterAll(() => {
-    vi.useRealTimers()
     if (UPDATE) {
       const sorted = Object.fromEntries(Object.entries(computed).sort(([a], [b]) => a.localeCompare(b)))
       fs.writeFileSync(GOLDEN_PATH, `${JSON.stringify(sorted, null, 2)}\n`)

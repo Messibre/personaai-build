@@ -1,58 +1,38 @@
 import { z } from "zod"
+import { llmProblem } from "@/lib/api/llm-problem"
+import { problem, withVault } from "@/lib/api/private-route"
 import { getLLMClient } from "@/lib/llm"
 import { DraftError, draftAnswers } from "@/lib/questions/draft"
-import { projectSchema } from "@/lib/schemas/vault"
+import { privateJson } from "@/lib/session/session"
+import { readValidatedBody } from "@/lib/tailor/http"
 
 import { ONE_MINUTE_MS, withGuards } from "@/lib/security/guard"
 
 export const runtime = "nodejs"
 export const maxDuration = 120
 
-const MAX_BODY_BYTES = 1_000_000
-
-const bodySchema = z.object({ project: projectSchema })
-
-function errorResponse(status: number, error: string, code: string): Response {
-  return Response.json({ error, code }, { status })
-}
+const bodySchema = z.object({ projectId: z.string().min(1).max(128) }).strict()
 
 function describe(error: DraftError): Response {
   if (error.detail.kind === "invalid_output") {
-    return errorResponse(502, "The model returned a response we could not read. Please try again.", "invalid_output")
+    return problem(502, "invalid_output", "The model returned a response we could not read. Please try again.")
   }
-  switch (error.detail.error.kind) {
-    case "rate_limited":
-      return errorResponse(429, "The AI service is busy. Please try again shortly.", "llm_rate_limited")
-    case "timeout":
-      return errorResponse(504, "Drafting took too long. Please try again.", "llm_timeout")
-    case "config":
-      return errorResponse(503, "The AI service is not configured.", "llm_config")
-    default:
-      return errorResponse(502, "The AI service is unavailable right now.", "llm_unavailable")
-  }
+  return llmProblem(error.detail.error)
 }
 
 async function handle(request: Request): Promise<Response> {
-  const body = await request.text()
-  if (Buffer.byteLength(body, "utf8") > MAX_BODY_BYTES) return errorResponse(413, "Request body too large.", "too_large")
-
-  let json: unknown
-  try {
-    json = JSON.parse(body)
-  } catch {
-    return errorResponse(400, "Body must be valid JSON.", "invalid_body")
-  }
-
-  const parsed = bodySchema.safeParse(json)
-  if (!parsed.success) return errorResponse(400, "Provide a valid project.", "invalid_body")
-
-  try {
-    const drafts = await draftAnswers(getLLMClient(), parsed.data.project)
-    return Response.json({ drafts })
-  } catch (error) {
-    if (error instanceof DraftError) return describe(error)
-    return errorResponse(502, "The AI service is unavailable right now.", "llm_unavailable")
-  }
+  return withVault(request, "questions", async ({ vault }) => {
+    const body = await readValidatedBody(request, bodySchema)
+    if (body instanceof Response) return body
+    const project = vault.projects.find((item) => item.id === body.projectId)
+    if (!project) return problem(404, "not_found", "That project is not in your saved work. Save it first, then try again.")
+    try {
+      return privateJson({ drafts: await draftAnswers(getLLMClient(), project) })
+    } catch (error) {
+      if (error instanceof DraftError) return describe(error)
+      throw error
+    }
+  })
 }
 
-export const POST = withGuards(handle, { route: "questions/draft", max: 20, windowMs: ONE_MINUTE_MS })
+export const POST = withGuards(handle, { route: "questions/draft", max: 20, windowMs: ONE_MINUTE_MS, paid: true })

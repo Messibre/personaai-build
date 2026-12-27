@@ -1,5 +1,6 @@
 import { getKV, keys, StorageError, type KV } from "@/lib/kv"
 import { applicationRecordSchema, type ApplicationRecord, type ApplicationSummary } from "@/lib/schemas/application"
+import type { Application } from "@/lib/schemas/vault"
 
 function parse(raw: string): ApplicationRecord {
   const result = applicationRecordSchema.safeParse(JSON.parse(raw))
@@ -58,5 +59,17 @@ export function toApplicationSummary(record: ApplicationRecord): ApplicationSumm
     ...(record.company ? { company: record.company } : {}),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
+  }
+}
+
+/** For the return-loop metrics, which count saved jobs together with the older entries in the vault. */
+export function toMetricApplication(record: ApplicationRecord): Application {
+  return {
+    id: record.id,
+    createdAt: record.createdAt,
+    jobTitle: record.job.title,
+    jobTextHash: record.postingHash,
+    ...(record.company ? { company: record.company } : {}),
+    ...(record.feedback ? { feedback: record.feedback } : {}),
   }
 }

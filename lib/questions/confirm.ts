@@ -1,4 +1,5 @@
 import { factSchema, type Fact, type Project, type Vault } from "@/lib/schemas/vault"
+import { findProblem } from "@/lib/check/support"
 import { isVerbatimEvidence, normalizeWhitespace } from "@/lib/questions/evidence"
 import { MAX_ANSWER_CHARS, PROJECT_QUESTIONS, getQuestion, type QuestionId } from "@/lib/questions/questions"
 import { VaultOpError, upsertProject } from "@/lib/vault/ops"
@@ -52,13 +53,17 @@ export function confirmAnswer(vault: Vault, projectId: string, questionId: strin
     throw new VaultOpError("A drafted answer needs evidence from your repo before it can be confirmed.")
   }
 
+  // `edited` comes from the browser. A quote stays only with words it really supports; other words are the user's own.
+  const drafted =
+    !input.edited && verifiedEvidence !== undefined && findProblem(text, [{ text: verifiedEvidence, kind: question.kind }], { projects: [project.name] }) === null
+
   const fact: Fact = {
     id: answerFactId(project.id, question.id),
     text,
     kind: question.kind,
-    source: input.edited ? "user" : "ai-draft",
+    source: drafted ? "ai-draft" : "user",
     confirmed: true,
-    ...(input.edited || !verifiedEvidence ? {} : { evidence: verifiedEvidence }),
+    ...(drafted ? { evidence: verifiedEvidence } : {}),
   }
   const parsed = factSchema.safeParse(fact)
   if (!parsed.success) throw new VaultOpError("Answer failed validation.")

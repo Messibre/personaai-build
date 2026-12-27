@@ -1,49 +1,46 @@
+import { privateJson } from "@/lib/session/session"
 import { checkBetaGate } from "./beta-gate"
-import { clientKey, createRateLimiter } from "./rate-limit"
+import { clientHash } from "./client-address"
+import { limitResponse, takeClientDay, takeLimit } from "./limits"
 
-export type RouteHandler = (request: Request) => Promise<Response>
+export type RouteHandler<Rest extends unknown[] = []> = (request: Request, ...rest: Rest) => Promise<Response>
 
 export type GuardOptions = {
   route: string
+  /** Requests for one client in one window. */
   max: number
   windowMs: number
+  /** Costs money or makes something public: stops when the limits cannot be counted. */
+  paid?: true
+  /** Requests for one client in one day. For caps on the whole site, see takeDaily. */
+  daily?: { name: string; max: number }[]
 }
 
 export const ONE_MINUTE_MS = 60_000
 
-function tooManyRequests(retryAfterSeconds: number): Response {
-  return Response.json(
-    { error: "Too many requests. Please wait a moment and try again.", code: "too_many_requests" },
-    { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } },
-  )
-}
-
-/** Per-client rate limit only, no beta gate. Passes extra route arguments (such as params) through. */
+/** Per-client limits only, no access code. Passes extra route arguments (such as params) through. */
 export function withRateLimit<Rest extends unknown[]>(
-  handler: (request: Request, ...rest: Rest) => Promise<Response>,
-  { route, max, windowMs }: GuardOptions,
-): (request: Request, ...rest: Rest) => Promise<Response> {
-  const limiter = createRateLimiter({ windowMs, max })
-
+  handler: RouteHandler<Rest>,
+  { route, max, windowMs, paid, daily = [] }: GuardOptions,
+): RouteHandler<Rest> {
   return async (request, ...rest) => {
-    const result = limiter.check(clientKey(request, route))
-    if (!result.allowed) return tooManyRequests(result.retryAfterSeconds)
+    const result = await takeLimit({ name: route, subject: clientHash(request), max, windowSeconds: Math.ceil(windowMs / 1000), strict: paid })
+    if (!result.ok) return limitResponse(result)
+    for (const cap of daily) {
+      const day = await takeClientDay(cap.name, request, cap.max, paid === true)
+      if (!day.ok) return limitResponse(day)
+    }
     return handler(request, ...rest)
   }
 }
 
-/** Beta gate first, then the per-client rate limit, then the handler. */
-export function withGuards(handler: RouteHandler, options: GuardOptions): RouteHandler {
+/** Access code first, then the per-client limits, then the handler. */
+export function withGuards<Rest extends unknown[]>(handler: RouteHandler<Rest>, options: GuardOptions): RouteHandler<Rest> {
   const limited = withRateLimit(handler, options)
-
-  return async (request) => {
-    const denied = checkBetaGate(request)
-    if (denied) return denied
-    return limited(request)
-  }
+  return async (request, ...rest) => (await checkBetaGate(request)) ?? limited(request, ...rest)
 }
 
 /** Answers 404 (as if the route did not exist) unless the flag is on. Checked before any guard. */
 export function whenEnabled(isEnabled: () => boolean, handler: RouteHandler): RouteHandler {
-  return async (request) => (isEnabled() ? handler(request) : Response.json({ error: "Not found." }, { status: 404 }))
+  return async (request) => (isEnabled() ? handler(request) : privateJson({ error: "Not found.", code: "not_found" }, { status: 404 }))
 }

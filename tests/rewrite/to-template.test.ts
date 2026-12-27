@@ -7,7 +7,7 @@ import type { JobProfile, ProjectPick } from "@/lib/schemas/job"
 import type { Vault } from "@/lib/schemas/vault"
 import type { PortfolioConfig, TemplateStyle } from "@/lib/types"
 import { ALL_SECTIONS, TEMPLATES, stripScriptsAndStyles, textContent } from "../templates/helpers"
-import { leadFollowingClient, loadAlexVault, loadResumeOnlyVault, uxJob, uxPicks } from "./helpers"
+import { leadFollowingClient, loadReviewedAlexVault as loadAlexVault, loadReviewedResumeOnlyVault as loadResumeOnlyVault, uxJob, uxPicks } from "./helpers"
 
 const TEMPLATES_WITH_HARDCODED_FOLLOWERS = new Set<TemplateStyle>()
 
@@ -52,7 +52,7 @@ describe("buildTemplateData", () => {
     expect(data.repos.length).toBeGreaterThan(0)
     expect(data.repos.every((repo) => repo.description === null && repo.fork === false)).toBe(true)
     expect(data.repos[0]).toMatchObject({ name: "motion-tokens", language: "TypeScript" })
-    expect(data.profile.avatar_url).toBe("https://github.com/alexchen-ui.png?size=460")
+    expect(data.profile.avatar_url).toBe("https://avatars.githubusercontent.com/alexchen-ui?size=460")
     expect(data.profile.username).toBe("alexchen-ui")
     expect(data.socialLinks).toEqual({ linkedin: "https://linkedin.com/in/alexchen-ui", blog: "https://alexchen.dev", ...(vault.person.email ? { email: vault.person.email } : {}) })
   })
@@ -127,7 +127,7 @@ describe("rendered HTML", () => {
 
     it("renders selected education and local initials without external avatar requests", async () => {
       const vault = loadResumeOnlyVault()
-      vault.education = [{ id: "education_selected", institution: "Selected University", degree: "Computer Science" }]
+      vault.education = [{ id: "education_selected", institution: "Selected University", degree: "Computer Science", confirmed: true }]
       const draft = await draftFor(vault, uxJob, [])
       const html = buildPortfolioHtml(buildTemplateData({ vault, draft, picks: [], config: configFor(template) }))
       expect(html).toContain('id="education"')

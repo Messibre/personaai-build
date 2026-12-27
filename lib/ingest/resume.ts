@@ -1,4 +1,6 @@
 import { z } from "zod"
+import { findProblem } from "@/lib/check/support"
+import { LIMITERS, NEGATORS } from "@/lib/check/words"
 import { generateStructured, type StructuredError } from "@/lib/llm/structured"
 import type { LLMClient } from "@/lib/llm/types"
 import {
@@ -113,19 +115,39 @@ function normalizeWhitespace(value: string): string {
   return value.replace(/\s+/g, " ").trim()
 }
 
+const CUT_WORDS = new Set([...NEGATORS, ...LIMITERS.flat()])
+
+/** True when the words just before the quote turn it around: quoting "lead the team" from "did not lead the team". */
+function hidesNegation(before: string): boolean {
+  const sameSentence = before.split(/[.;:!?•|]/).at(-1) ?? ""
+  const last = sameSentence.toLowerCase().match(/[\p{L}']+/gu)?.slice(-3) ?? []
+  return last.some((word) => CUT_WORDS.has(word) || word.endsWith("n't"))
+}
+
+/** Names, titles, dates and skills must stand in the resume as whole words. Case and spacing may differ. */
+function createNameChecker(resumeText: string) {
+  const haystack = normalizeWhitespace(resumeText).toLowerCase()
+  return (value: string): boolean => {
+    const needle = normalizeWhitespace(value).toLowerCase()
+    if (needle === "") return false
+    for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, at + 1)) {
+      const joined = (outside: string | undefined, inside: string | undefined) => /[\p{L}\p{N}]/u.test(outside ?? "") && /[\p{L}\p{N}]/u.test(inside ?? "")
+      if (!joined(haystack[at - 1], needle[0]) && !joined(haystack[at + needle.length], needle.at(-1))) return true
+    }
+    return false
+  }
+}
+
 function createEvidenceChecker(resumeText: string) {
   const haystack = normalizeWhitespace(resumeText)
   return (evidence: string, minChars: number): boolean => {
     const needle = normalizeWhitespace(evidence)
-    return needle.length >= minChars && haystack.includes(needle)
+    if (needle.length < minChars) return false
+    for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, at + 1)) {
+      if (minChars < MIN_FACT_EVIDENCE_CHARS || !hidesNegation(haystack.slice(0, at))) return true
+    }
+    return false
   }
-}
-
-/** Numbers in a fact must appear in its own evidence, so a real quote cannot carry an invented metric. */
-function numbersAreGrounded(text: string, evidence: string): boolean {
-  const numbers = text.match(/\d[\d,.]*/g) ?? []
-  const normalizedEvidence = normalizeWhitespace(evidence)
-  return numbers.every((value) => normalizedEvidence.includes(value.replace(/[.,]+$/, "")))
 }
 
 function optionalText(value: string | undefined): string | undefined {
@@ -145,19 +167,33 @@ export async function extractResume(llm: LLMClient, text: string): Promise<Resum
     maxOutputTokens: MAX_OUTPUT_TOKENS,
     minTimeoutMs: 90_000,
   })
-  if (!result.ok) return { ok: false, error: result.error }
+  if (!result.ok) {
+    // The parser's own message can quote the model, and the model quotes the resume.
+    const error: StructuredError =
+      result.error.kind === "invalid_output" ? { kind: "invalid_output", message: "The answer did not have the expected shape." } : result.error
+    return { ok: false, error }
+  }
 
   return { ok: true, data: verifyExtraction(result.data, text) }
 }
 
 export function verifyExtraction(raw: RawExtraction, resumeText: string): ResumeExtraction {
   const hasEvidence = createEvidenceChecker(resumeText)
+  const inResume = createNameChecker(resumeText)
+  /** A date or degree that is not in the resume is left out. The rest of the entry can still be true. */
+  const known = (value: string | undefined) => {
+    const text = optionalText(value)
+    return text && inResume(text) ? text : undefined
+  }
   let dropped = 0
 
   const buildFacts = (items: RawExtraction["projects"][number]["facts"], fallbackKind: FactKind): Fact[] => {
     const facts: Fact[] = []
     for (const item of items) {
-      const factText = item.text.trim().slice(0, MAX_FACT_TEXT)
+      const quote = normalizeWhitespace(item.evidence)
+      const wanted = item.text.trim()
+      // Wording the quote does not carry is replaced by the quote itself. Never cut short: half a sentence can say something else.
+      const factText = wanted !== "" && wanted.length <= MAX_FACT_TEXT && findProblem(wanted, [{ text: quote }]) === null ? wanted : quote
       const candidate = {
         id: crypto.randomUUID(),
         text: factText,
@@ -167,9 +203,7 @@ export function verifyExtraction(raw: RawExtraction, resumeText: string): Resume
         confirmed: false,
       }
       const grounded =
-        factText !== "" &&
         hasEvidence(item.evidence, MIN_FACT_EVIDENCE_CHARS) &&
-        numbersAreGrounded(factText, item.evidence) &&
         factSchema.safeParse(candidate).success
       if (grounded) facts.push(candidate)
       else dropped += 1
@@ -179,7 +213,7 @@ export function verifyExtraction(raw: RawExtraction, resumeText: string): Resume
 
   const experience: Experience[] = []
   for (const item of raw.experience) {
-    if (!hasEvidence(item.evidence, MIN_ITEM_EVIDENCE_CHARS)) {
+    if (!hasEvidence(item.evidence, MIN_ITEM_EVIDENCE_CHARS) || !inResume(item.company) || !inResume(item.title)) {
       dropped += 1
       continue
     }
@@ -187,8 +221,9 @@ export function verifyExtraction(raw: RawExtraction, resumeText: string): Resume
       id: crypto.randomUUID(),
       company: item.company.trim(),
       title: item.title.trim(),
-      start: optionalText(item.start),
-      end: optionalText(item.end),
+      start: known(item.start),
+      end: known(item.end),
+      confirmed: false,
       facts: buildFacts(item.facts, "role"),
     }
     const parsed = experienceSchema.safeParse(candidate)
@@ -198,14 +233,15 @@ export function verifyExtraction(raw: RawExtraction, resumeText: string): Resume
 
   const projects: Project[] = []
   for (const item of raw.projects) {
-    if (!hasEvidence(item.evidence, MIN_ITEM_EVIDENCE_CHARS)) {
+    if (!hasEvidence(item.evidence, MIN_ITEM_EVIDENCE_CHARS) || !inResume(item.name)) {
       dropped += 1
       continue
     }
     const candidate = {
       id: crypto.randomUUID(),
       name: item.name.trim(),
-      techs: item.techs.map((tech) => tech.trim()).filter(Boolean),
+      techs: item.techs.map((tech) => tech.trim()).filter(inResume),
+      detailsConfirmed: false,
       facts: buildFacts(item.facts, "built"),
     }
     const parsed = projectSchema.safeParse(candidate)
@@ -216,7 +252,7 @@ export function verifyExtraction(raw: RawExtraction, resumeText: string): Resume
   const skills: Skill[] = []
   for (const item of raw.skills) {
     const candidate = { name: item.name.trim(), source: "resume" as const, confirmed: false }
-    if (hasEvidence(item.evidence, MIN_ITEM_EVIDENCE_CHARS) && skillSchema.safeParse(candidate).success) {
+    if (hasEvidence(item.evidence, MIN_ITEM_EVIDENCE_CHARS) && inResume(candidate.name) && skillSchema.safeParse(candidate).success) {
       skills.push(candidate)
     } else {
       dropped += 1
@@ -225,23 +261,24 @@ export function verifyExtraction(raw: RawExtraction, resumeText: string): Resume
 
   const education: Education[] = []
   for (const item of raw.education) {
-    if (!hasEvidence(item.evidence, MIN_ITEM_EVIDENCE_CHARS)) {
+    if (!hasEvidence(item.evidence, MIN_ITEM_EVIDENCE_CHARS) || !inResume(item.institution)) {
       dropped += 1
       continue
     }
     const parsed = educationSchema.safeParse({
       id: crypto.randomUUID(),
       institution: item.institution.trim(),
-      degree: optionalText(item.degree),
-      start: optionalText(item.start),
-      end: optionalText(item.end),
+      degree: known(item.degree),
+      start: known(item.start),
+      end: known(item.end),
+      confirmed: false,
     })
     if (parsed.success) education.push(parsed.data)
     else dropped += 1
   }
 
   const name = (raw.name ?? "").trim().slice(0, 200)
-  const personName = name.length >= 2 && hasEvidence(name, 2) ? name : undefined
+  const personName = name.length >= 2 && inResume(name) ? name : undefined
 
   return { experience, projects, skills, education, dropped, ...(personName ? { personName } : {}) }
 }

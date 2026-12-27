@@ -20,4 +20,6 @@ Constants live in `return-loop.ts`.
 
 ## Privacy
 
-`computeLoopMetrics` is pure and works on full vaults. The admin route returns only name, counts, timestamps and feedback flags/notes. It never returns vault ids (they are access secrets), emails, facts, posting text or posting hashes.
+`computeLoopMetrics` is pure and works on full vaults. The admin route answers with a label made for that one answer ("Person 3"), counts, times and feedback. It never answers with names, vault ids, emails, facts, posting text or posting hashes. A feedback note is what the person typed, so read it as private.
+
+Jobs come from two places: the applications saved on their own, and the older list inside each vault. Vaults that were not moved to the new storage yet are counted too.

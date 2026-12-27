@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
+import { buildPortfolioHtml } from "../../lib/templates"
 import type { BuildInput } from "./helpers"
-import { TEMPLATES, renderTemplate, stripScriptsAndStyles, textContent } from "./helpers"
+import { ALL_SECTIONS, TEMPLATES, renderTemplate, stripScriptsAndStyles, textContent } from "./helpers"
 
 /** Claims the templates used to make without data to back them. See docs/template-audit.md. */
 export const UNSUPPORTED_CLAIM_DENYLIST = [
@@ -16,9 +17,24 @@ export const UNSUPPORTED_CLAIM_DENYLIST = [
   "Building robust, clean, and performant",
   "Missions Completed",
   "Recent Projects",
+  "Have a project in mind",
+  "inbox is open",
+  "work together",
+  "Updated",
+  "Open Source",
+  "Case Study",
+  "Frameworks",
+  "focused on",
+  "Focused on",
+  "Developer",
+  "Designer",
+  "coder",
+  "Featured",
+  "Expertise",
+  "Currently",
+  "Present",
+  "Building",
 ]
-
-const FROZEN_NOW = new Date("2026-06-15T12:00:00Z")
 
 const MINIMAL: BuildInput = {
   profile: {
@@ -52,12 +68,6 @@ const MINIMAL: BuildInput = {
   photoUrl: null,
 }
 
-/** Numbers that may appear because the date is frozen (footer month/year, copyright). */
-const ALLOWED_NUMBERS = new Set(["2026"])
-
-/** Zero-padded section indexes ("01", "02") are layout numbering, not claims. */
-const SECTION_INDEX = /^0\d$/
-
 function visibleText(html: string): string {
   return textContent(stripScriptsAndStyles(html).replace(/&#\d+;|&#x[0-9a-f]+;/gi, " "))
 }
@@ -67,14 +77,6 @@ function escapeRegExp(value: string): string {
 }
 
 describe("no unsupported claims (minimal data: a name and one project)", () => {
-  beforeAll(() => {
-    vi.useFakeTimers({ toFake: ["Date"] })
-    vi.setSystemTime(FROZEN_NOW)
-  })
-  afterAll(() => {
-    vi.useRealTimers()
-  })
-
   for (const template of TEMPLATES) {
     describe(template, () => {
       const html = renderTemplate(MINIMAL, template)
@@ -88,30 +90,32 @@ describe("no unsupported claims (minimal data: a name and one project)", () => {
       })
 
       it("shows no number that is not derived from the data", () => {
-        const numbers = visible.match(/\d+/g) ?? []
-        const stray = numbers.filter((n) => !ALLOWED_NUMBERS.has(n) && !SECTION_INDEX.test(n))
-        expect(stray, `stray numbers: ${stray.join(", ")}`).toEqual([])
+        expect(visible.match(/\d+/g) ?? []).toEqual([])
       })
     })
   }
 })
 
-describe("counters render only when the data supports them", () => {
-  const WITH_DATA: BuildInput = {
-    ...MINIMAL,
-    profile: { ...MINIMAL.profile, followers: 4217, public_repos: 913 },
-  }
-
-  for (const template of ["bento-grid", "bold-portrait", "brutalist"] as const) {
-    it(`${template} shows the followers count when it is above 0`, () => {
-      const visible = visibleText(renderTemplate(WITH_DATA, template))
-      expect(visible).toContain("4217")
-      expect(visible).toContain("913")
+describe("things nobody confirmed stay off the page", () => {
+  for (const template of TEMPLATES) {
+    it(template, () => {
+      const html = buildPortfolioHtml({
+        ...MINIMAL,
+        profile: { ...MINIMAL.profile, followers: 4217, following: 31, public_repos: 913, company: "Mystery Corp" },
+        repos: [{ ...MINIMAL.repos[0], description: null, stargazers_count: 5555, forks_count: 77, language: "Go", topics: ["maps"] }],
+        aiProjects: null,
+        aiBio: null,
+        resumeText: "EXPERIENCE\nChief Officer | Big Bank\n2019\n- Ran it all\nEDUCATION\nFancy University, PhD",
+        targetRole: "Astronaut",
+        config: { template, colorScheme: "ocean", sections: ALL_SECTIONS, socialLinks: {} },
+      })
+      const visible = visibleText(html)
+      expect(visible.match(/\d+/g) ?? [], "counts from GitHub").toEqual([])
+      for (const text of ["Astronaut", "Mystery Corp", "Chief Officer", "Fancy University", "star", "follower"]) {
+        expect(stripScriptsAndStyles(html)).not.toContain(text)
+      }
+      // Language and topic are shown as they are, never turned into a sentence.
+      expect(html).not.toMatch(/\b(a|an) Go\b/i)
     })
   }
-
-  it("typographic shows the location only when given", () => {
-    const withLocation = renderTemplate({ ...MINIMAL, profile: { ...MINIMAL.profile, location: "Lisbon" } }, "typographic")
-    expect(visibleText(withLocation)).toContain("Lisbon")
-  })
 })

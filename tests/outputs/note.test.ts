@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { outputFileStem } from "@/lib/outputs/filename"
 import { buildNote, countWords } from "@/lib/outputs/note"
-import { UNDEFINED_LIKE, draftFor, loadAlexVault, uxJob, uxPicks } from "./helpers"
+import { UNDEFINED_LIKE, draftFor, loadReviewedAlexVault as loadAlexVault, uxJob, uxPicks } from "./helpers"
 
 function setup() {
   const vault = loadAlexVault()

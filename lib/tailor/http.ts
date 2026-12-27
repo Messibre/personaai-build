@@ -1,9 +1,11 @@
 import type { ZodType } from "zod"
+import { readJsonBody } from "@/lib/api/read-json"
+import { privateJson } from "@/lib/session/session"
 import type { TailorError, TailorErrorCode } from "./pipeline"
 import { MAX_BODY_BYTES } from "./requests"
 
 export function errorResponse(status: number, error: string, code?: string): Response {
-  return Response.json({ error, ...(code ? { code } : {}) }, { status })
+  return privateJson({ error, ...(code ? { code } : {}) }, { status })
 }
 
 const STATUS_BY_CODE: Record<TailorErrorCode, number> = {
@@ -14,6 +16,7 @@ const STATUS_BY_CODE: Record<TailorErrorCode, number> = {
   analyze_failed: 502,
   rewrite_failed: 502,
   check_failed: 502,
+  ai_down: 503,
   unavailable: 503,
 }
 
@@ -23,26 +26,9 @@ export function stageErrorResponse(error: TailorError): Response {
 
 /** Parses and validates a JSON body with a hard size cap. Returns a Response on any problem. */
 export async function readValidatedBody<T>(request: Request, schema: ZodType<T>): Promise<T | Response> {
-  const declared = Number(request.headers.get("content-length"))
-  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
-    return errorResponse(413, "Request body too large.", "too_large")
-  }
-
-  const raw = await request.text()
-  if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) {
-    return errorResponse(413, "Request body too large.", "too_large")
-  }
-
-  let json: unknown
-  try {
-    json = JSON.parse(raw)
-  } catch {
-    return errorResponse(400, "Body must be valid JSON.", "invalid_body")
-  }
-
-  const parsed = schema.safeParse(json)
-  if (!parsed.success) {
-    return errorResponse(400, "The request is not valid. Check the vault, job and selections and try again.", "invalid_body")
-  }
+  const body = await readJsonBody(request, MAX_BODY_BYTES)
+  if (!body.ok) return body.response
+  const parsed = schema.safeParse(body.data)
+  if (!parsed.success) return errorResponse(400, "The request is not valid. Check your choices and try again.", "invalid_body")
   return parsed.data
 }
