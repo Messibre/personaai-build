@@ -1,6 +1,7 @@
 import type { EvidenceItem, ProfileEvidence, ProfileProject } from "./types"
 import skills from "./skills.json"
-import { safeFetch } from "@/lib/security/safe-fetch"
+import { SafeFetchError, readLimitedText, safeFetch } from "@/lib/security/safe-fetch"
+import { JobMatchError } from "./errors"
 
 type Skill = (typeof skills)[number]
 type BlobValue = { text?: string } | { id?: string } | null
@@ -17,6 +18,8 @@ type GithubNode = {
 }
 
 const cache = new Map<string, { expires: number; value: ProfileEvidence }>()
+const MAX_CACHED = 200
+const MAX_GITHUB_BYTES = 5 * 1024 * 1024
 const TTL_MS = 6 * 60 * 60 * 1000
 const WEIGHTS = { dependency: 1, resume: 0.9, languageHigh: 0.8, config: 0.8, topic: 0.7, readme: 0.5, description: 0.5, languageLow: 0.4 }
 
@@ -111,14 +114,20 @@ type RestRepo = {
 
 const GITHUB_HEADERS = { Accept: "application/json", "User-Agent": "PersonaAI-Job-Match/1.0" }
 
+const NOT_FOUND = "GitHub user was not found."
+const NOT_NOW = "We cannot read GitHub right now. Please try again later."
+
+function githubError(message: string, reason: string): JobMatchError {
+  return new JobMatchError("GITHUB_ERROR", message, reason)
+}
+
 function assertGithubOk(response: Response) {
   if (response.ok) return
-  if (response.status === 401) throw new Error("GitHub rejected GITHUB_TOKEN. Check that the token is valid and has not expired.")
   const exhausted = response.headers.get("x-ratelimit-remaining") === "0"
-  if (response.status === 429 || (response.status === 403 && exhausted)) throw new Error("GitHub rate limit reached. Please try again later.")
-  if (response.status === 403) throw new Error("GitHub denied the request. Set GITHUB_TOKEN to authenticate this server.")
-  if (response.status === 404) throw new Error("GitHub user was not found.")
-  throw new Error(`GitHub returned ${response.status}. Please check the username and try again.`)
+  if (response.status === 429 || (response.status === 403 && exhausted)) throw githubError("GitHub rate limit reached. Please try again later.", "rate_limit")
+  if (response.status === 404) throw githubError(NOT_FOUND, "not_found")
+  // 401 and 403 mean that GITHUB_TOKEN is missing or wrong. That is for the log, not for the visitor.
+  throw githubError(NOT_NOW, `status_${response.status}`)
 }
 
 async function fetchNodesGraphql(login: string, token: string, signal: AbortSignal): Promise<GithubNode[]> {
@@ -129,9 +138,8 @@ async function fetchNodesGraphql(login: string, token: string, signal: AbortSign
     signal,
   })
   assertGithubOk(response)
-  const payload = await response.json() as { data?: { user?: { repositories: { nodes: GithubNode[] } } }; errors?: Array<{ message: string }> }
-  if (payload.errors?.length) throw new Error(payload.errors[0].message)
-  if (!payload.data?.user) throw new Error("GitHub user was not found.")
+  const payload = JSON.parse(await readLimitedText(response, MAX_GITHUB_BYTES)) as { data?: { user?: { repositories: { nodes: GithubNode[] } } }; errors?: Array<{ type?: string }> }
+  if (!payload.data?.user) throw payload.errors?.some((error) => error.type !== "NOT_FOUND") ? githubError(NOT_NOW, "graphql") : githubError(NOT_FOUND, "not_found")
   return payload.data.user.repositories.nodes
 }
 
@@ -145,7 +153,7 @@ async function fetchNodesRest(login: string): Promise<GithubNode[]> {
     isHostAllowed: (hostname) => hostname === "api.github.com",
   })
   assertGithubOk(response)
-  const repos = await response.json() as RestRepo[]
+  const repos = JSON.parse(await readLimitedText(response, MAX_GITHUB_BYTES)) as RestRepo[]
   return repos.filter((repo) => !repo.fork).map((repo) => ({
     name: repo.name,
     description: repo.description,
@@ -159,6 +167,16 @@ async function fetchNodesRest(login: string): Promise<GithubNode[]> {
   }))
 }
 
+/** The oldest entry leaves first, so many different names cannot fill the memory of the server. */
+function remember(login: string, value: ProfileEvidence): void {
+  cache.delete(login)
+  cache.set(login, { expires: Date.now() + TTL_MS, value })
+  for (const oldest of cache.keys()) {
+    if (cache.size <= MAX_CACHED) break
+    cache.delete(oldest)
+  }
+}
+
 export async function fetchProfileEvidence(login: string, forceRefresh = false): Promise<ProfileEvidence> {
   const cached = cache.get(login.toLowerCase())
   if (!forceRefresh && cached && cached.expires > Date.now()) return cached.value
@@ -169,15 +187,14 @@ export async function fetchProfileEvidence(login: string, forceRefresh = false):
     const nodes = token ? await fetchNodesGraphql(login, token, controller.signal) : await fetchNodesRest(login)
     const projects = nodes.filter((node) => !node.isArchived).map(buildProject)
     const value = { login, projects, items: projects.flatMap((project) => project.evidence), fetchedAt: new Date().toISOString() }
-    cache.set(login.toLowerCase(), { expires: Date.now() + TTL_MS, value })
+    remember(login.toLowerCase(), value)
     return value
   } catch (error) {
-    if (error instanceof Error && error.name === "AbortError") {
-      throw new Error("GitHub took too long to respond. Please try again or refresh your GitHub data.", { cause: error })
-    }
-    if (error instanceof TypeError && error.message.toLowerCase().includes("fetch")) {
-      throw new Error("GitHub could not be reached from this server. Check the deployment network and try again.", { cause: error })
-    }
+    if (error instanceof JobMatchError) throw error
+    if (error instanceof Error && error.name === "AbortError") throw githubError("GitHub took too long to respond. Please try again.", "timeout")
+    if (error instanceof SafeFetchError) throw githubError(NOT_NOW, error.code)
+    // fetch answers a network problem with a TypeError, and a cut answer is not valid JSON.
+    if (error instanceof TypeError || error instanceof SyntaxError) throw githubError(NOT_NOW, "network")
     throw error
   } finally {
     clearTimeout(timeout)

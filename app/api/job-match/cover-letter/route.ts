@@ -1,15 +1,19 @@
-import { ONE_MINUTE_MS, withGuards } from "@/lib/security/guard"
-import { NextResponse } from "next/server"
 import { z } from "zod"
-import { getLedger } from "@/lib/job-match/report/store"
 import { deterministicCoverLetter } from "@/lib/job-match/ai/cover-letter"
+import { fitBodyProblem, fitFailure, fitProblem } from "@/lib/job-match/http"
+import { getFitReport } from "@/lib/job-match/report/store"
+import { ONE_MINUTE_MS, withGuards } from "@/lib/security/guard"
+import { readJson } from "@/lib/security/read-body"
+import { privateJson } from "@/lib/session/session"
+
+export const runtime = "nodejs"
 
 const schema = z.object({
-  analysisId: z.string().min(1),
+  analysisId: z.string().uuid(),
   options: z.object({
     tone: z.enum(["concise", "warm", "formal"]).default("warm"),
     length: z.enum(["short", "standard"]).default("standard"),
-    featuredProjectId: z.string().optional(),
+    featuredProjectId: z.string().max(200).optional(),
     addressGaps: z.boolean().default(false),
   }),
 })
@@ -17,14 +21,16 @@ const schema = z.object({
 export const POST = withGuards(handlePost, { route: "job-match/cover-letter", max: 10, windowMs: ONE_MINUTE_MS })
 
 async function handlePost(request: Request): Promise<Response> {
+  const body = await readJson(request, 5_000)
+  if (!body.ok) return fitBodyProblem(body.response)
+  const parsed = schema.safeParse(body.data)
+  if (!parsed.success) return fitProblem(400, "INVALID_INPUT", "Invalid cover letter options.")
   try {
-    const parsed = schema.safeParse(await request.json())
-    if (!parsed.success) return NextResponse.json({ ok: false, error: { code: "INVALID_INPUT", message: "Invalid cover letter options." } }, { status: 400 })
-    const ledger = getLedger(parsed.data.analysisId)
-    if (!ledger) return NextResponse.json({ ok: false, error: { code: "ANALYSIS_EXPIRED", message: "This analysis expired. Run the job match again." } }, { status: 404 })
-    const result = deterministicCoverLetter(ledger, parsed.data.options)
-    return NextResponse.json({ ok: true, status: "fallback", ...result, options: parsed.data.options, meta: { aiEnhanced: false } })
-  } catch {
-    return NextResponse.json({ ok: false, error: { code: "COVER_LETTER_FAILED", message: "Could not generate the cover letter." } }, { status: 422 })
+    const report = await getFitReport(parsed.data.analysisId)
+    if (!report) return fitProblem(404, "ANALYSIS_EXPIRED", "This analysis expired. Run the job match again.")
+    const result = deterministicCoverLetter(report, parsed.data.options)
+    return privateJson({ ok: true, status: "fallback", ...result, options: parsed.data.options, meta: { aiEnhanced: false } })
+  } catch (error) {
+    return fitFailure(error, "cover-letter")
   }
 }

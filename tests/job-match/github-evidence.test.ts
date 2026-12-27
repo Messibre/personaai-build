@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("node:dns/promises", () => ({
-  default: { lookup: vi.fn().mockResolvedValue([{ address: "140.82.112.5", family: 4 }]) },
-}))
+const { safeFetchMock } = vi.hoisted(() => ({ safeFetchMock: vi.fn() }))
+vi.mock("@/lib/security/safe-fetch", async (original) => ({ ...(await original<typeof import("@/lib/security/safe-fetch")>()), safeFetch: safeFetchMock }))
 
 import { fetchProfileEvidence } from "@/lib/job-match/github-evidence"
 
@@ -25,6 +24,7 @@ describe("fetchProfileEvidence", () => {
     vi.stubGlobal("fetch", fetchMock)
     vi.stubEnv("GITHUB_TOKEN", "")
     fetchMock.mockReset()
+    safeFetchMock.mockReset()
   })
 
   afterEach(() => {
@@ -33,11 +33,11 @@ describe("fetchProfileEvidence", () => {
   })
 
   it("reads the public REST listing when no token is configured", async () => {
-    fetchMock.mockResolvedValue(jsonResponse(restRepos))
+    safeFetchMock.mockResolvedValue(jsonResponse(restRepos))
     const evidence = await fetchProfileEvidence(nextLogin())
 
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    const [url, init] = fetchMock.mock.calls[0]
+    expect(safeFetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = safeFetchMock.mock.calls[0]
     expect(String(url)).toContain("https://api.github.com/users/")
     expect(String(url)).toContain("/repos")
     expect(init.headers.Authorization).toBeUndefined()
@@ -55,20 +55,32 @@ describe("fetchProfileEvidence", () => {
     expect(init.headers.Authorization).toBe("bearer test-token")
   })
 
-  it("distinguishes rate limiting from other 403 responses", async () => {
-    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 403, headers: { "x-ratelimit-remaining": "0" } }))
-    await expect(fetchProfileEvidence(nextLogin())).rejects.toThrow(/rate limit/i)
-
-    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 403 }))
-    await expect(fetchProfileEvidence(nextLogin())).rejects.toThrow(/GITHUB_TOKEN/)
+  it("tells a rate limit, a missing user and a problem on our side apart", async () => {
+    safeFetchMock.mockResolvedValueOnce(new Response("{}", { status: 403, headers: { "x-ratelimit-remaining": "0" } }))
+    await expect(fetchProfileEvidence(nextLogin())).rejects.toMatchObject({ code: "GITHUB_ERROR", reason: "rate_limit", message: expect.stringMatching(/rate limit/i) })
+    safeFetchMock.mockResolvedValueOnce(new Response("{}", { status: 404 }))
+    await expect(fetchProfileEvidence(nextLogin())).rejects.toMatchObject({ reason: "not_found", message: expect.stringMatching(/not found/i) })
+    safeFetchMock.mockResolvedValueOnce(new Response("{}", { status: 403 }))
+    await expect(fetchProfileEvidence(nextLogin())).rejects.toMatchObject({ reason: "status_403" })
   })
 
-  it("maps 404 to a user-not-found error and 401 to a bad-token error", async () => {
-    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 404 }))
-    await expect(fetchProfileEvidence(nextLogin())).rejects.toThrow(/not found/i)
-
+  it("never shows how the server is set up, or what GitHub wrote", async () => {
     vi.stubEnv("GITHUB_TOKEN", "bad")
-    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 401 }))
-    await expect(fetchProfileEvidence(nextLogin())).rejects.toThrow(/rejected GITHUB_TOKEN/)
+    for (const answer of [new Response("{}", { status: 401 }), jsonResponse({ errors: [{ type: "FORBIDDEN", message: "token ghp_x is bad" }] }), new Response("<html>")]) {
+      fetchMock.mockResolvedValueOnce(answer)
+      const error: unknown = await fetchProfileEvidence(nextLogin()).catch((reason: unknown) => reason)
+      expect(error).toMatchObject({ code: "GITHUB_ERROR", message: "We cannot read GitHub right now. Please try again later." })
+    }
+  })
+
+  it("keeps at most 200 profiles in memory", async () => {
+    safeFetchMock.mockImplementation(async () => jsonResponse([]))
+    const first = nextLogin()
+    await fetchProfileEvidence(first)
+    await fetchProfileEvidence(first)
+    expect(safeFetchMock).toHaveBeenCalledTimes(1)
+    for (let index = 0; index < 200; index++) await fetchProfileEvidence(nextLogin())
+    await fetchProfileEvidence(first)
+    expect(safeFetchMock).toHaveBeenCalledTimes(202)
   })
 })
