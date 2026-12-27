@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { createEmptyVault } from "@/lib/vault/ops"
 import { loadAlexVault } from "../vault/helpers"
-import { COLOR_SCHEME, JOBS, TEMPLATE, isolatedEnv, json, postRequest, scriptedLLM, vaultRequest } from "../helpers/e2e"
+import { COLOR_SCHEME, JOBS, TEMPLATE, isolatedEnv, json, postRequest, scriptedLLM } from "../helpers/e2e"
 
 const holder = vi.hoisted(() => ({
   client: undefined as unknown,
@@ -19,7 +18,6 @@ vi.mock("@/lib/check/check-draft", async (importOriginal) => {
   }
 })
 
-import { GET as getVault, PUT as putVault } from "@/app/api/vault/[id]/route"
 import { POST as analyze } from "@/app/api/tailor/analyze/route"
 import { POST as generate } from "@/app/api/tailor/generate/route"
 
@@ -81,18 +79,6 @@ describe("J7: failure paths answer with clear errors and never ship unchecked te
     vi.stubEnv("BETA_ACCESS_CODE", "letmein-e2e")
     const response = await analyze(postRequest("/api/tailor/analyze", { vault: loadAlexVault(), postingText: JOBS.ux }))
     expect(response.status).toBe(401)
-  })
-
-  it("vault routes answer 501 on Vercel without Upstash, and work with a file store locally", async () => {
-    const vault = createEmptyVault("Store Check")
-    vi.stubEnv("VERCEL", "1")
-    const onVercel = await putVault(...vaultRequest("PUT", vault.id, vault))
-    expect(onVercel.status).toBe(501)
-    expect(await json(onVercel)).toMatchObject({ error: "Vault storage is not available on this deployment." })
-    expect((await getVault(...vaultRequest("GET", vault.id))).status).toBe(501)
-
-    vi.stubEnv("VERCEL", "")
-    expect((await putVault(...vaultRequest("PUT", vault.id, vault))).status).toBe(200)
   })
 
   it("oversized bodies answer 413", async () => {

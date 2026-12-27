@@ -3,9 +3,9 @@ import { computeLoopMetrics } from "@/lib/metrics/return-loop"
 import type { Vault } from "@/lib/schemas/vault"
 import { recordApplication } from "@/lib/vault/applications"
 import { createEmptyVault } from "@/lib/vault/ops"
-import { JOBS, isolatedEnv, vaultRequest } from "../helpers/e2e"
+import { JOBS, isolatedEnv } from "../helpers/e2e"
+import { vaultWithContent } from "../helpers/vault-routes"
 
-import { PUT as putVault } from "@/app/api/vault/[id]/route"
 import { GET as adminMetrics } from "@/app/api/admin/metrics/route"
 
 const T0 = Date.parse("2026-05-01T09:00:00.000Z")
@@ -50,15 +50,17 @@ describe("J6: the return loop is counted from distinct postings over time", () =
     expect(metrics.sameSittingSecond).toBe(1)
 
     vi.setSystemTime(now)
-    for (const vault of [returner, sitter, repeater]) {
-      expect((await putVault(...vaultRequest("PUT", vault.id, vault))).status).toBe(200)
-    }
+    const saved = []
+    for (const vault of [returner, sitter, repeater]) saved.push((await vaultWithContent(vault)).vault)
 
     expect((await adminMetrics(new Request("http://localhost/api/admin/metrics"))).status).toBe(401)
     const response = await adminMetrics(new Request("http://localhost/api/admin/metrics", { headers: { authorization: "Bearer admin-e2e-token" } }))
     expect(response.status).toBe(200)
     const raw = await response.text()
-    for (const vault of [returner, sitter, repeater]) expect(raw).not.toContain(vault.id)
+    for (const vault of saved) {
+      expect(raw).not.toContain(vault.id)
+      expect(raw).not.toContain(vault.person.name)
+    }
     const body = JSON.parse(raw) as { metrics?: { returners: number; sameSittingSecond: number }; returners?: number; sameSittingSecond?: number }
     const served = body.metrics ?? body
     expect(served.returners).toBe(1)

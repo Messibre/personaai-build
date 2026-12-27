@@ -3,13 +3,13 @@ import type { ResumeExtraction } from "@/lib/ingest/resume"
 import { mergeImport } from "@/lib/ingest/merge"
 import type { Vault } from "@/lib/schemas/vault"
 import { recordApplication } from "@/lib/vault/applications"
-import { confirmFact, createEmptyVault } from "@/lib/vault/ops"
-import { COLOR_SCHEME, JOBS, TEMPLATE, confirmedFactIds, draftSentences, isolatedEnv, json, postRequest, scriptedLLM, vaultRequest, visibleText } from "../helpers/e2e"
+import { confirmFact } from "@/lib/vault/ops"
+import { COLOR_SCHEME, JOBS, TEMPLATE, confirmedFactIds, draftSentences, isolatedEnv, json, postRequest, scriptedLLM, visibleText } from "../helpers/e2e"
 
 const holder = vi.hoisted(() => ({ client: undefined as unknown }))
 vi.mock("@/lib/llm", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/llm")>()), getLLMClient: () => holder.client }))
 
-import { GET as getVault, PUT as putVault } from "@/app/api/vault/[id]/route"
+import { getVault, newVault, putVault } from "../helpers/vault-routes"
 import { POST as importResume } from "@/app/api/import/resume/route"
 import { POST as analyze } from "@/app/api/tailor/analyze/route"
 import { POST as generate } from "@/app/api/tailor/generate/route"
@@ -73,10 +73,8 @@ describe("J1: resume only, from empty vault to tailored output and back", () => 
     holder.client = llm.client
 
     // 1. Create the vault.
-    let vault: Vault = createEmptyVault("Dana Ortiz")
-    const created = await putVault(...vaultRequest("PUT", vault.id, vault))
-    expect(created.status).toBe(200)
-    expect(await json(created)).toEqual({ id: vault.id, updatedAt: vault.updatedAt })
+    const opened = await newVault("Dana Ortiz")
+    let vault: Vault = opened.vault
 
     // 2. Import the resume. Every fact arrives unconfirmed, with verbatim evidence.
     const imported = await importResume(postRequest("/api/import/resume", { text: RESUME }))
@@ -140,10 +138,10 @@ describe("J1: resume only, from empty vault to tailored output and back", () => 
     // 6. Record, save and read back.
     vault = await recordApplication(vault, { jobTitle: analysis.job.title, jobText: JOBS.ux })
     expect(vault.applications).toHaveLength(1)
-    const saved = await putVault(...vaultRequest("PUT", vault.id, vault))
+    const saved = await putVault(opened.cookie, vault, opened.version)
     expect(saved.status).toBe(200)
-    const read = await getVault(...vaultRequest("GET", vault.id))
+    const read = await getVault(opened.cookie)
     expect(read.status).toBe(200)
-    expect(await json(read)).toEqual(vault)
+    expect(await json(read)).toMatchObject({ vault: { ...vault, updatedAt: expect.any(String) }, version: 2 })
   })
 })
