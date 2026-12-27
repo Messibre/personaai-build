@@ -14,6 +14,11 @@ export function removePagesForVault(vaultId: string): Promise<removal.RemovedPag
   return removal.removePagesForVault(vaultId, publishDeps())
 }
 
+/** For vault deletion when the pages stay online. Also before the vault is removed. */
+export function leavePagesOnline(vaultId: string): Promise<removal.RemovedPage[]> {
+  return removal.leavePagesOnline(vaultId, publishDeps())
+}
+
 /** For job deletion: true unless we know the page is gone. */
 export function hasPublicPage(vaultId: string, applicationId: string, kv: KV = getKV()): Promise<boolean> {
   return service.hasPublicPage(vaultId, applicationId, kv)

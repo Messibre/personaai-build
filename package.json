@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "test:browser": "playwright test",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "boundary-check": "node scripts/boundary-check.mjs",

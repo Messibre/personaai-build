@@ -38,12 +38,6 @@ export async function readPages(vaultId: string, kv: KV = getKV()): Promise<{ ro
   return readRows(ids.map((id) => keys.page(id)), pageRecordSchema, kv)
 }
 
-/** Pages a visitor can open, or may be able to open soon. */
-export async function listPublicPages(vaultId: string, kv: KV = getKV()): Promise<PageRecord[]> {
-  const { rows } = await readPages(vaultId, kv)
-  return rows.filter((page) => ["building", "live", "unverified", "remove_failed"].includes(page.status))
-}
-
 /**
  * A task has the same id as the application it makes, so this must run while the applications are still listed.
  * A task that never made one holds no user text and expires on its own.

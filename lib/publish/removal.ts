@@ -1,6 +1,6 @@
-import { keys, sha256 } from "@/lib/kv"
+import { keys, sha256, StorageError } from "@/lib/kv"
 import { pageUrl, type PageRecord } from "@/lib/schemas/page"
-import { loadVault } from "@/lib/vault/repo"
+import { loadVault, type StoredVault } from "@/lib/vault/repo"
 import { readBuildId } from "./html-guard"
 import { logCode, NOT_FOUND, pickHost, refuse, type PageResult, type PublishDeps } from "./service"
 import { changePage, createPage, DELETED_VAULT, everyPage, forgetPage, isPageId, lockPage, nameSlug, olderPageId, pagesOfVault, readPage, stillOnlineKey, toPageView } from "./store"
@@ -68,11 +68,11 @@ export interface RemovedPage {
   removed: boolean
 }
 
-/** Keeps only what the owner needs to finish the job by hand: the project, its address and the state. */
-async function keepForOwner(page: PageRecord, host: string | undefined, deps: PublishDeps): Promise<void> {
+/** Keeps only what the owner needs: the project, its address and the state. */
+async function keepForOwner(page: PageRecord, host: string | undefined, deps: PublishDeps, status: PageRecord["status"] = "remove_failed"): Promise<void> {
   await changePage(page.id, deps.kv, ({ id, version, projectName, createdAt }) => ({
     id, version, projectName, createdAt, host,
-    vaultId: DELETED_VAULT, jobTitle: "", status: "remove_failed", indexable: false, updatedAt: new Date(deps.now()).toISOString(),
+    vaultId: DELETED_VAULT, jobTitle: "", status, indexable: false, updatedAt: new Date(deps.now()).toISOString(),
   }))
   await deps.kv.removeFromSet(keys.pages(page.vaultId), page.id)
 }
@@ -109,6 +109,21 @@ export async function removePagesForVault(vaultId: string, deps: PublishDeps): P
   return results
 }
 
+/** For vault deletion when the user wants the pages to stay online. Nothing leads from them to the person any more. */
+export async function leavePagesOnline(vaultId: string, deps: PublishDeps): Promise<RemovedPage[]> {
+  const older = await findOlderPages(vaultId, deps)
+  const results: RemovedPage[] = []
+  for (const page of await pagesOfVault(vaultId, deps.kv)) {
+    if (page.status === "removed") await forgetPage(page, deps.kv)
+    else {
+      await keepForOwner(page, page.host, deps, page.status)
+      if (page.status !== "taken_down") results.push({ url: pageUrl(page) ?? "", jobTitle: page.jobTitle, removed: false })
+    }
+  }
+  if (older === "unknown") results.push({ url: "", jobTitle: OLDER_PAGE_TITLE, removed: false })
+  return results
+}
+
 /* ---------- pages made before each job had its own ---------- */
 
 export const OLDER_PAGE_TITLE = "Older shared page"
@@ -121,7 +136,14 @@ const OLDER_CHECK_SECONDS = 24 * 60 * 60
  */
 export async function findOlderPages(vaultId: string, deps: PublishDeps): Promise<"done" | "unknown"> {
   const { kv, vercel } = deps
-  const stored = await loadVault(vaultId, kv)
+  let stored: StoredVault | null
+  try {
+    stored = await loadVault(vaultId, kv)
+  } catch (error) {
+    // A vault that cannot be read can still be deleted. Say that we do not know, not that there is no page.
+    if (error instanceof StorageError && error.code === "corrupt") return "unknown"
+    throw error
+  }
   const hash = stored?.meta.legacyHash
   if (!stored || !hash || !/^[a-f0-9]{8}$/.test(hash)) return "done"
   const checked = keys.flag(`older-pages-checked:${sha256(vaultId).slice(0, 24)}`)
