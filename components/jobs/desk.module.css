@@ -1,0 +1,36 @@
+/* The sheet on the left, the facts in the margin. On a phone the fact goes under its sentence. */
+.sentence {
+  position: relative;
+}
+
+@media (min-width: 64rem) {
+  .sheet {
+    inline-size: 38rem;
+  }
+  .fact {
+    position: absolute;
+    inset-block-start: 0.625rem;
+    inset-inline-start: calc(100% + 5rem);
+    inline-size: 18rem;
+    z-index: 1;
+  }
+  /* The line runs across, from the sentence to the margin. */
+  .fact::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 0.75rem;
+    inset-inline-start: -4.5rem;
+    inline-size: 3.875rem;
+    border-block-start: 2px solid var(--supported);
+  }
+  .fact[data-state='not_checked']::before {
+    border-block-start: 2px dotted var(--caution);
+  }
+}
+
+@media (max-width: 63.99rem) {
+  .fact[data-state='not_checked']::before {
+    border-color: var(--caution);
+    border-style: dotted;
+  }
+}

@@ -1,5 +1,7 @@
 # End-to-End Audit — Phase A (read-only)
 
+> **HISTORICAL.** This audit describes an old state of the code. Many items were fixed later. Do not plan work from it: read the code, and see `docs/hardening/` for the current state.
+
 Branch: `integrate/end-to-end` (evidence: `.git/HEAD` = `ref: refs/heads/integrate/end-to-end`).
 Scope: read-only. This file is the only file created. No commands were run (see "Report format").
 

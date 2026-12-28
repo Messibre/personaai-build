@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest"
+import { draftTexts } from "@/lib/applications/draft-texts"
 import { analyzeStage, generateStage, validatePicks, POSTING_LIMITS } from "@/lib/tailor/pipeline"
-import { checkDraft as realCheckDraft } from "@/lib/check/check-draft"
+import { getTailorDeps } from "@/lib/tailor/wire"
 import { analyzeJob as realAnalyzeJob } from "@/lib/job/analyze"
 import { detectGaps as realDetectGaps } from "@/lib/job/gaps"
 import { pickProjects as realPickProjects } from "@/lib/job/pick"
 import { CANVAS_FLOW, clientReturning, MOTION_TOKENS } from "../rewrite/helpers"
-import { stripScriptsAndStyles } from "../templates/helpers"
-import { draftFollowingLeads, loadAlexVault, loadResumeOnlyVault, makeDeps, POSTING, unconfirmed, uxJob, uxPicks } from "./helpers"
+import { checkedByAI, draftFollowingLeads, loadAlexVault, loadResumeOnlyVault, makeDeps, POSTING, unconfirmed, uxJob, uxPicks } from "./helpers"
 
-const style = { template: "minimal-clean", colorScheme: "ocean" } as const
 const INTERNAL = "internal stack detail 7f3a"
 
 describe("analyzeStage", () => {
@@ -96,34 +95,58 @@ describe("validatePicks", () => {
 })
 
 describe("generateStage", () => {
-  it("produces portfolio, resume and note with no placeholder leaks", async () => {
-    const result = await generateStage(makeDeps(), { vault: loadAlexVault(), job: uxJob, picks: uxPicks, ...style })
+  it("returns checked text with one state for every piece", async () => {
+    const result = await generateStage(makeDeps(), { vault: loadAlexVault(), job: uxJob, picks: uxPicks })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    // The templates' inline JS legitimately contains the keyword `null`, so check markup only.
-    for (const html of [result.data.portfolioHtml, result.data.resumeHtml]) {
-      expect(stripScriptsAndStyles(html)).not.toMatch(/undefined|\bnull\b|\bNaN\b/)
-    }
-    for (const text of [result.data.resumeText, result.data.noteText]) {
-      expect(text).not.toMatch(/undefined|\bnull\b|\bNaN\b/)
-    }
     expect(result.data.removed).toEqual([])
+    expect(Object.keys(result.data.states)).toEqual(draftTexts(result.data.draft).map((item) => item.path))
+  })
+
+  it("asks the checker to fall back to exact facts, and says when checking starts", async () => {
+    const seen: unknown[] = []
+    const deps = makeDeps({
+      checkDraft: async (draft, _vault, _llm, options) => {
+        seen.push(options)
+        return checkedByAI(draft)
+      },
+    })
+    await generateStage(deps, { vault: loadAlexVault(), job: uxJob, picks: uxPicks }, async () => void seen.push("checking"))
+    expect(seen).toEqual(["checking", { onUnavailable: "use_exact_fact", replaceRejected: true }])
+  })
+
+  it("accepts an exact fact in place of a generated sentence", async () => {
+    const fact = loadAlexVault().projects[0].facts[0]
+    const checkDraft = async () => ({
+      clean: { tagline: "", about: [{ text: fact.text, factIds: [fact.id] }], projects: [], resumeBullets: [], note: [] },
+      removed: [],
+      states: { "about.0": "exact" as const },
+    })
+    const result = await generateStage(makeDeps({ checkDraft }), { vault: loadAlexVault(), job: uxJob, picks: uxPicks })
+    expect(result.ok && result.data.draft.about[0].text).toBe(fact.text)
+  })
+
+  it("fails closed when a sentence comes back without a state", async () => {
+    const checkDraft = async (draft: ReturnType<typeof draftFollowingLeads>) => ({ ...checkedByAI(draft), states: {} })
+    const result = await generateStage(makeDeps({ checkDraft }), { vault: loadAlexVault(), job: uxJob, picks: uxPicks })
+    expect(result).toMatchObject({ ok: false, error: { code: "check_failed" } })
   })
 
   it("works for a resume-only vault", async () => {
     const vault = loadResumeOnlyVault()
     const picks = vault.projects.filter((p) => p.facts.some((f) => f.confirmed)).map((p) => ({ projectId: p.id, matchedRequirementIds: [], score: 1 }))
     if (picks.length === 0) return
-    const result = await generateStage(makeDeps(), { vault, job: uxJob, picks: picks.slice(0, 4), ...style })
+    const result = await generateStage(makeDeps(), { vault, job: uxJob, picks: picks.slice(0, 4) })
     expect(result.ok).toBe(true)
   })
 
   it("reports what the checker removed and drops a project left with no sentences", async () => {
-    const checkDraft = async (draft: ReturnType<typeof draftFollowingLeads>) => ({
-      clean: { ...draft, projects: draft.projects.map((p) => (p.projectId === CANVAS_FLOW ? { ...p, sentences: [] } : p)) },
-      removed: [{ section: "project" as const, projectId: CANVAS_FLOW, text: "Invented claim", reason: "unsupported" as const }],
-    })
-    const result = await generateStage(makeDeps({ checkDraft }), { vault: loadAlexVault(), job: uxJob, picks: uxPicks, ...style })
+    const checkDraft = async (draft: ReturnType<typeof draftFollowingLeads>) =>
+      checkedByAI(
+        { ...draft, projects: draft.projects.map((p) => (p.projectId === CANVAS_FLOW ? { ...p, sentences: [] } : p)) },
+        [{ section: "project", projectId: CANVAS_FLOW, text: "Invented claim", reason: "unsupported" }],
+      )
+    const result = await generateStage(makeDeps({ checkDraft }), { vault: loadAlexVault(), job: uxJob, picks: uxPicks })
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.data.picks.map((p) => p.projectId)).toEqual([MOTION_TOKENS])
@@ -132,35 +155,33 @@ describe("generateStage", () => {
   })
 
   it("fails closed when the checker throws, with no output", async () => {
-    const result = await generateStage(makeDeps({ checkDraft: async () => { throw new Error("down") } }), { vault: loadAlexVault(), job: uxJob, picks: uxPicks, ...style })
+    const result = await generateStage(makeDeps({ checkDraft: async () => { throw new Error("down") } }), { vault: loadAlexVault(), job: uxJob, picks: uxPicks })
     expect(result).toMatchObject({ ok: false, error: { code: "check_failed" } })
     expect(result).not.toHaveProperty("data")
   })
 
   it("fails closed when the checker returns malformed output", async () => {
-    const result = await generateStage(makeDeps({ checkDraft: (async () => ({ nope: true })) as never }), { vault: loadAlexVault(), job: uxJob, picks: uxPicks, ...style })
+    const result = await generateStage(makeDeps({ checkDraft: (async () => ({ nope: true })) as never }), { vault: loadAlexVault(), job: uxJob, picks: uxPicks })
     expect(result).toMatchObject({ ok: false, error: { code: "check_failed" } })
   })
 
   it("rejects a checker that adds a sentence that was not in the draft", async () => {
-    const checkDraft = async (draft: ReturnType<typeof draftFollowingLeads>) => ({
-      clean: { ...draft, about: [...draft.about, { text: "Invented by the checker.", factIds: [] }] },
-      removed: [],
-    })
-    const result = await generateStage(makeDeps({ checkDraft }), { vault: loadAlexVault(), job: uxJob, picks: uxPicks, ...style })
+    const checkDraft = async (draft: ReturnType<typeof draftFollowingLeads>) =>
+      checkedByAI({ ...draft, about: [...draft.about, { text: "Invented by the checker.", factIds: [] }] })
+    const result = await generateStage(makeDeps({ checkDraft }), { vault: loadAlexVault(), job: uxJob, picks: uxPicks })
     expect(result).toMatchObject({ ok: false, error: { code: "check_failed" } })
   })
 
   it("rejects invalid picks before calling the model", async () => {
     let called = false
     const deps = makeDeps({ rewriteForJob: async () => { called = true; throw new Error("no") } })
-    const result = await generateStage(deps, { vault: unconfirmed(loadAlexVault()), job: uxJob, picks: uxPicks, ...style })
+    const result = await generateStage(deps, { vault: unconfirmed(loadAlexVault()), job: uxJob, picks: uxPicks })
     expect(result).toMatchObject({ ok: false, error: { code: "invalid_picks" } })
     expect(called).toBe(false)
   })
 
   it("never runs a throwing checker to success, and does not leak the error", async () => {
-    const result = await generateStage(makeDeps({ checkDraft: async () => { throw new Error(INTERNAL) } }), { vault: loadAlexVault(), job: uxJob, picks: uxPicks, ...style })
+    const result = await generateStage(makeDeps({ checkDraft: async () => { throw new Error(INTERNAL) } }), { vault: loadAlexVault(), job: uxJob, picks: uxPicks })
     expect(result).toMatchObject({ ok: false, error: { code: "check_failed" } })
     expect(JSON.stringify(result)).not.toContain(INTERNAL)
   })
@@ -177,13 +198,11 @@ describe("generateStage", () => {
       resumeBullets: [{ text: lie, factIds: ["fact_cf-hard"] }],
       note: [],
     }
-    const deps = makeDeps({ llm: clientReturning(draft), checkDraft: (d, v) => realCheckDraft(d, v) })
-    const result = await generateStage(deps, { vault: loadAlexVault(), job: uxJob, picks: uxPicks, ...style })
+    const deps = makeDeps({ llm: clientReturning(draft), checkDraft: (d, v) => getTailorDeps().checkDraft(d, v) })
+    const result = await generateStage(deps, { vault: loadAlexVault(), job: uxJob, picks: uxPicks })
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.data.removed.filter((r) => r.reason === "number_mismatch")).toHaveLength(2)
-    for (const output of [result.data.portfolioHtml, result.data.resumeHtml, result.data.resumeText, result.data.noteText]) {
-      expect(output).not.toContain("25,000")
-    }
+    expect(JSON.stringify(result.data.draft)).not.toContain("25,000")
   })
 })

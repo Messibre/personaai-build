@@ -1,8 +1,10 @@
 import { MockClient } from "@/lib/llm/mock"
 import { rewriteForJob } from "@/lib/rewrite/rewrite"
+import { draftTexts } from "@/lib/applications/draft-texts"
 import type { Draft } from "@/lib/schemas/draft"
+import type { Removed } from "@/lib/schemas/tailor"
 import type { Vault } from "@/lib/schemas/vault"
-import type { TailorDeps } from "@/lib/tailor/ports"
+import type { CheckedDraft, TailorDeps } from "@/lib/tailor/ports"
 import { draftFollowingLeads, leadFollowingClient, uxJob, uxPicks } from "../rewrite/helpers"
 
 export { loadAlexVault, loadResumeOnlyVault, uxJob, uxPicks } from "../outputs/helpers"
@@ -19,8 +21,13 @@ export function unconfirmed(vault: Vault): Vault {
   }
 }
 
+/** An answer of the fact checker where the AI check passed for everything that is left. */
+export function checkedByAI(clean: Draft, removed: Removed[] = []): CheckedDraft {
+  return { clean, removed, states: Object.fromEntries(draftTexts(clean).map((item) => [item.path, "ai" as const])) }
+}
+
 export function passThroughCheck(draft: Draft) {
-  return Promise.resolve({ clean: draft, removed: [] })
+  return Promise.resolve(checkedByAI(draft))
 }
 
 export function makeDeps(overrides: Partial<TailorDeps> = {}): TailorDeps {

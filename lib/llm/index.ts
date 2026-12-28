@@ -1,6 +1,7 @@
 import { z } from "zod"
 import type { LLMClient } from "./types"
 import { GeminiClient } from "./gemini"
+import { MeteredClient } from "./metered"
 import { MockClient } from "./mock"
 
 export * from "./types"
@@ -69,7 +70,11 @@ let cachedClient: LLMClient | null = null
 
 export function getLLMClient(): LLMClient {
   if (!cachedClient) {
-    cachedClient = createLLMClient()
+    const config = parseLLMEnv()
+    // MeteredClient does the retries itself, so that each one is counted. The mock counts too, so the limit can be tested.
+    if (config.provider === "mock") cachedClient = new MeteredClient(new MockClient())
+    else if (config.geminiKeys.length > 0) cachedClient = new MeteredClient(new GeminiClient({ keys: config.geminiKeys, model: config.model, timeoutMs: config.timeoutMs, maxRetries: 0 }))
+    else cachedClient = createLLMClient()
   }
   return cachedClient
 }

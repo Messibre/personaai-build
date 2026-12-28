@@ -1,0 +1,29 @@
+pnpm audit, baseline (commit e31f455). Condensed: package, severity counts.
+{"info": 0, "low": 8, "moderate": 47, "high": 43, "critical": 7}
+
+next: high 13, low 3, moderate 17, critical 5
+undici: high 10, moderate 14, low 5
+domutils: high 2, moderate 4
+postcss: moderate 2, high 2
+sharp: high 3
+nanoid: high 3
+cross-spawn: critical 1, high 2
+css-what: moderate 3
+lodash: high 1, moderate 1
+browserslist: high 2
+minimatch: moderate 2
+baseline-browser-mapping: moderate 1
+source-map-js: high 1
+zod: high 1
+semver: moderate 1
+vite: critical 1
+parse5: high 1
+
+Critical:
+- next >=16.0.0 <16.3.3 -> >=16.3.3 https://github.com/advisories/GHSA-p293-qw3h-jr36
+- next >=16.0.0 <16.3.3 -> >=16.3.3 https://github.com/advisories/GHSA-2xp9-vwfh-vxw4
+- next >=16.2.0 <16.3.6 -> >=16.3.6 https://github.com/advisories/GHSA-vcvr-r3jv-pc5j
+- next >=16.0.0 <=16.4.0 -> >=16.4.1 https://github.com/advisories/GHSA-2464-fhr4-w9xw
+- next >=16.0.0 <=16.4.0 -> >=16.4.1 https://github.com/advisories/GHSA-673q-mjm6-r5xr
+- cross-spawn >=7.0.0 <7.1.0 -> >=7.1.0 https://github.com/advisories/GHSA-ghv9-86vm-4v8m
+- vite >=8.3.0 <8.3.7 -> >=8.3.7 https://github.com/advisories/GHSA-p4f5-76q4-ffq7

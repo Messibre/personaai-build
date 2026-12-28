@@ -1,4 +1,5 @@
-import { ONE_MINUTE_MS, withGuards } from "@/lib/security/guard"
+import { legacyEnabled } from "@/lib/security/deployment"
+import { ONE_MINUTE_MS, whenEnabled, withGuards } from "@/lib/security/guard"
 import type {
   EnrichedGitHubRepo,
   GitHubProfile,
@@ -9,7 +10,7 @@ import type {
 import { enrichReposForAI } from "@/lib/github";
 import { getLLMClient } from "@/lib/llm";
 import { isRecord, readJsonBody } from "@/lib/api/read-json";
-import * as cheerio from "cheerio";
+import { fetchPageText } from "@/lib/security/page-text";
 
 // One slow Gemini call plus a single non-JSON retry must fit inside the function limit.
 export const maxDuration = 120;
@@ -40,7 +41,7 @@ function isGeminiRetryWorthwhile(attempts: GeminiAttemptDebug[]): boolean {
   if (attempts.length === 0) return true;
   return !attempts.some(
     (attempt) =>
-      attempt.status === 429 || /timeout|aborted/i.test(attempt.error || ""),
+      attempt.status === 429 || /timeout|daily_limit|limits_down/.test(attempt.error || ""),
   );
 }
 
@@ -76,64 +77,20 @@ export function isAllowedUrl(url: string): boolean {
   }
 }
 
-// Scrape text content from a URL
-async function scrapeUrlOnce(url: string): Promise<string> {
-  if (!isAllowedUrl(url)) {
-    return ""; // Silently skip disallowed URLs
-  }
-
+// Best-effort signal: a page that cannot be read is skipped.
+async function scrapeUrl(url: string): Promise<string> {
+  if (!isAllowedUrl(url)) return "";
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 3000);
-
-    const res = await fetch(url, {
-      headers: {
-        "User-Agent":
-          "PersonaAI-Bot/1.0 (Portfolio Generator; +https://personaai.vercel.app)",
-        Accept: "text/html,application/xhtml+xml",
-      },
-      signal: controller.signal,
+    const page = await fetchPageText(url, {
+      isHostAllowed: (host) => isAllowedUrl(`https://${host}`),
+      timeoutMs: 3000,
     });
-
-    clearTimeout(timeoutId);
-
-    if (!res.ok) return "";
-
-    const html = await res.text();
-    const $ = cheerio.load(html);
-
-    // Remove scripts, styles, nav, footer, etc.
-    $("script, style, nav, footer, header, aside, iframe, noscript").remove();
-
-    // Extract meaningful text
-    const title = $("title").text().trim();
-    const metaDesc = $('meta[name="description"]').attr("content") || "";
-    const ogDesc = $('meta[property="og:description"]').attr("content") || "";
-
-    // Get main content
-    const mainContent =
-      $("main").text() ||
-      $("article").text() ||
-      $('[role="main"]').text() ||
-      $(".content").text() ||
-      $("body").text();
-
-    // Clean and truncate
-    const text = [title, metaDesc, ogDesc, mainContent]
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .substring(0, 2000);
-
-    return text;
-  } catch {
+    if (!page) return "";
+    return [page.title, page.description, page.body].filter(Boolean).join(" ").substring(0, 2000);
+  } catch (err) {
+    console.warn("[ai-content] linked page skipped:", err instanceof Error ? err.name : "unknown");
     return "";
   }
-}
-
-async function scrapeUrl(url: string): Promise<string> {
-  // Single attempt only — retries add too much latency for a best-effort signal
-  return scrapeUrlOnce(url);
 }
 
 // Call Gemini API through unified LLMClient
@@ -188,7 +145,7 @@ async function callGemini(
         durationMs,
         ok: false,
         textLength: 0,
-        error: "message" in result.error ? result.error.message : result.error.kind,
+        error: result.error.kind,
       },
     ],
     isConfigured: !isConfigError,
@@ -236,7 +193,7 @@ function extractJsonObject(text: string): string | null {
   return null;
 }
 
-export const POST = withGuards(handlePost, { route: "ai-content", max: 5, windowMs: ONE_MINUTE_MS })
+export const POST = whenEnabled(legacyEnabled, withGuards(handlePost, { route: "ai-content", max: 5, windowMs: ONE_MINUTE_MS }))
 
 async function handlePost(request: Request): Promise<Response> {
   try {
@@ -462,7 +419,7 @@ Return JSON in exactly this format:
         const geminiQuotaOrTimeout = geminiResult.attempts.some(
           (attempt) =>
             attempt.status === 429 ||
-            /timeout|aborted/i.test(attempt.error || ""),
+            /timeout/.test(attempt.error || ""),
         );
         return Response.json({
           ...baseFallback,
@@ -581,7 +538,7 @@ Return JSON in exactly this format:
         const geminiQuotaOrTimeout = geminiResult.attempts.some(
           (attempt) =>
             attempt.status === 429 ||
-            /timeout|aborted/i.test(attempt.error || ""),
+            /timeout/.test(attempt.error || ""),
         );
         const synth = resumeText ? synthesizeResumeSummary(resumeText) : null;
         return Response.json({
@@ -615,7 +572,7 @@ Return JSON in exactly this format:
     }
   } catch (err) {
     const traceId = crypto.randomUUID();
-    console.error(`[ai-content] error [${traceId}]:`, err);
+    console.error(`[ai-content] error [${traceId}]:`, err instanceof Error ? err.name : "unknown");
     return Response.json(
       { error: "Something went wrong", traceId },
       { status: 500 }

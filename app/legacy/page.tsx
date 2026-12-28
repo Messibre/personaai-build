@@ -1,5 +1,6 @@
 "use client"
 
+import "./legacy.css"
 import { WizardShell } from "@/components/wizard/wizard-shell"
 import { AccessCodePrompt } from "@/components/security/access-code-prompt"
 import { ThemeToggle } from "@/components/theme-toggle"

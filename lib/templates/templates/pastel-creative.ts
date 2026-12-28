@@ -1,81 +1,50 @@
-import { e, safeImageSrc } from "../shared/escape"
-import { buildAbout } from "../shared/sections/about"
-import { buildContact } from "../shared/sections/contact"
-import { buildEducation } from "../shared/sections/education"
-import { buildExperience } from "../shared/sections/experience"
-import { buildFooter } from "../shared/sections/footer"
-import { buildGitHubStats } from "../shared/sections/github-stats"
-import { buildNav } from "../shared/sections/nav"
-import { buildNow } from "../shared/sections/now"
-import { buildProjects } from "../shared/sections/projects"
-import { buildSkills } from "../shared/sections/skills"
-import { buildTestimonials } from "../shared/sections/testimonials"
-import { buildWriting } from "../shared/sections/writing"
-import { shell } from "../shared/shell"
-import { THEMES } from "../shared/themes"
-import type { TemplateData } from "../shared/types"
-import { getColorScheme, getLangs, getTopics } from "../shared/utils"
+import { html } from "../shared/escape"
+import { about, bar, contact, education, experience, name, photo, projects, skills, tagline } from "../shared/parts"
+import { SANS } from "../shared/theme"
+import type { Template } from "./template"
 
-/* ===== TEMPLATE: PASTEL CREATIVE (now dark premium) ===== */
-export function buildPastelCreative(data: TemplateData): string {
-  const { profile, repos, config, photoUrl, aiBio, aiProjects, heroTagline, targetRole } = data
-  const c = getColorScheme(config.colorScheme)
-  const langs = getLangs(repos)
-  const topics = getTopics(repos)
-  const name = profile.name || profile.username
-  const img = safeImageSrc(photoUrl || profile.avatar_url)
-
-  const extra = `
-    .hero { min-height: 100vh; display: flex; align-items: center; position: relative; padding: 120px 24px 80px; }
-    .hero-inner { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; gap: 60px; width: 100%; }
-    .hero-text { flex: 1; }
-    .hero-text .tag { font-size: 14px; color: ${c.accent}; font-weight: 600; margin-bottom: 12px; display: inline-block; padding: 6px 16px; border: 1px solid ${c.accent}30; border-radius: 20px; background: ${c.accent}08; }
-    .hero-text h1 { font-size: clamp(2.2rem, 4.5vw, 3.5rem); font-weight: 800; color: var(--text); line-height: 1.15; margin-bottom: 16px; }
-    .hero-text p { font-size: 16px; color: var(--muted); line-height: 1.7; margin-bottom: 32px; max-width: 480px; }
-    .hero-ctas { display: flex; gap: 12px; flex-wrap: wrap; }
-    .hero-ctas a { padding: 14px 28px; border-radius: 10px; font-weight: 700; font-size: 14px; }
-    .hero-ctas .primary { background: ${c.accent}; color: var(--accent-contrast); }
-    .hero-ctas .secondary { border: 2px solid var(--border); color: var(--text); }
-    .hero-photo-wrap { position: relative; flex-shrink: 0; }
-    .hero-photo-wrap img { width: clamp(200px, 22vw, 300px); height: clamp(250px, 28vw, 380px); object-fit: cover; border-radius: 20px; border: 2px solid var(--border); }
-    .hero-photo-wrap::before { content: ''; position: absolute; inset: -8px; border-radius: 24px; border: 2px solid ${c.accent}20; }
-    .hero-photo-wrap::after { content: ''; position: absolute; inset: 0; border-radius: 20px; box-shadow: 0 0 60px ${c.accent}15, 0 30px 80px rgba(0,0,0,0.3); pointer-events: none; }
-    @media (max-width:768px) {
-      .hero-inner { flex-direction: column-reverse; text-align: center; }
-      .hero-photo-wrap img { width: 200px; height: 260px; }
-      .hero-ctas { justify-content: center; }
-    }
-  `
-  const body = `
-  ${buildNav(name, config.sections, c.accent)}
-  <section id="home" class="hero">
-    <div class="hero-inner">
-      <div class="hero-text">
-        <h1 class="hero-anim">${e(name)}</h1>
-        ${(aiBio || profile.bio) ? `<p class="hero-anim">${e((aiBio || profile.bio))}</p>` : ""}
-        <div class="hero-ctas hero-anim">
-          <a href="#projects" class="primary">View Projects</a>
-          <a href="#contact" class="secondary">Get in Touch</a>
-        </div>
-      </div>
-      <div class="hero-photo-wrap hero-anim">
-        <img src="${img}" alt="${e(name)}" class="hero-photo-parallax" crossorigin="anonymous">
-      </div>
-    </div>
-  </section>
-  <main>
-  ${config.sections.includes("about") ? buildAbout(profile, aiBio, c.accent, repos) : ""}
-  ${config.sections.includes("skills") ? `<section id="skills" class="section"><div class="container"><p class="section-label reveal">Skills</p><h2 class="section-title reveal">My Toolkit</h2><div style="display:flex;flex-wrap:wrap;gap:0">${buildSkills(langs, topics)}</div></div></section>` : ""}
-  ${config.sections.includes("projects") ? `<section id="projects" class="section" style="background:var(--surface)"><div class="container"><p class="section-label reveal">Portfolio</p><h2 class="section-title reveal">Projects</h2><div class="projects-grid">${buildProjects(repos, c.accent, aiProjects)}</div></div></section>` : ""}
-  ${config.sections.includes("experience") ? buildExperience(data.aiResume, data.resumeText, c.accent) : ""}
-  ${config.sections.includes("github-stats") ? buildGitHubStats(profile, c.accent, repos) : ""}
-  ${config.sections.includes("testimonials") ? buildTestimonials(c.accent) : ""}
-  ${config.sections.includes("now") ? buildNow(data.targetRole, c.accent) : ""}
-  ${config.sections.includes("education") ? buildEducation(data.resumeText, c.accent) : ""}
-  ${config.sections.includes("writing") ? buildWriting(data.socialLinks, c.accent) : ""}
-  ${config.sections.includes("contact") ? buildContact(profile, c.accent, data.socialLinks) : ""}
-  </main>
-  ${buildFooter(name, c.accent)}`
-
-  return shell(c.accent, extra, body, name, aiBio || profile.bio || undefined, img, [...getLangs(repos), ...getTopics(repos)], data.socialLinks, profile.html_url, THEMES["pastel-creative"])
+/** Every part has its own soft colour, stacked like sheets of card. */
+export const pastelCreative: Template = {
+  theme: {
+    mode: "light",
+    light: { bg: "#fffdfa", surface: "#ffffff", text: "#2a2530", muted: "#5f5867", line: "#e6dfe8", tints: ["#ffe6db", "#dcf1e4", "#e9e2fb", "#fbf0c9", "#dcecfa"] },
+    dark: { bg: "#1b181f", surface: "#28242e", text: "#f5f0f8", muted: "#bdb4c4", line: "#453e4d", tints: ["#442f28", "#233b2f", "#352e4d", "#3f3819", "#22374a"] },
+    body: `'Plus Jakarta Sans', ${SANS}`,
+    display: `'Outfit', ${SANS}`,
+    fonts: ["Plus+Jakarta+Sans:wght@400;500;600", "Outfit:wght@500;600"],
+  },
+  css: `:root{--wide:1080px}
+.wrap{padding-inline:clamp(12px,3vw,32px)}
+.bar{padding:10px 14px}
+.sheets{display:grid;gap:14px}
+.intro{display:flex;flex-direction:column;align-items:center;padding:clamp(36px,7vw,80px) clamp(20px,5vw,56px);border-radius:36px;background:var(--soft);text-align:center}
+.photo{width:136px;height:136px;margin-bottom:24px;border:6px solid var(--surface);background:var(--surface)}
+.name{font-weight:600;font-size:clamp(2.625rem,8vw,5rem)}
+.name.long{font-size:clamp(1.875rem,6vw,3.5rem)}
+.tagline{margin-top:16px;max-width:38rem}
+.section{padding:clamp(26px,5vw,52px) clamp(20px,5vw,56px);border-radius:36px}
+.section h2{margin-bottom:20px;font-size:clamp(1.625rem,3vw,2.125rem);font-weight:600}
+#about{background:var(--tint-4)}
+#projects{background:var(--tint-3)}
+#experience{background:var(--tint-1)}
+#skills{background:var(--tint-2)}
+#education{background:var(--tint-5)}
+#contact{background:var(--soft)}
+#about .prose{font-size:1.1875rem}
+.projects{gap:14px}
+.project{max-width:none;padding:26px;border-radius:24px;background:var(--surface)}
+.project>p{max-width:44rem}
+.project h3,.role h3{font-weight:600;font-size:1.3125rem}
+.skills li{padding:7px 16px;border:0;background:var(--surface);font-weight:500}
+.contact{gap:10px}
+.contact a{padding:6px 20px;border-radius:99px;background:var(--surface);font-weight:600;text-decoration:none}
+.contact a:hover{text-decoration:underline}
+@media (min-width:760px){.sheets{grid-template-columns:repeat(2,1fr)}.sheets>*{grid-column:1/-1}.projects{grid-template-columns:repeat(2,1fr)}.project:only-child,.project:last-child:nth-child(odd){grid-column:1/-1}#skills:has(+#education),#skills+#education{grid-column:auto}}`,
+  body(page) {
+    const blocks = [about(page), projects(page), experience(page), skills(page), education(page), contact(page)]
+    return html`<header class="wrap">${bar(blocks)}</header>
+<main id="main-content" class="wrap"><div class="sheets grid">
+<div class="intro">${photo(page)}${name(page)}${tagline(page)}</div>
+${blocks}</div></main>`
+  },
 }

@@ -21,3 +21,5 @@ data/
 
 # TypeScript incremental build info
 tsconfig.tsbuildinfo
+test-results/
+playwright-report/

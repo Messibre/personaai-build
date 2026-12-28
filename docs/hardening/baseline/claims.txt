@@ -1,0 +1,7 @@
+2.3 after the edit: {"id":"fact_cf-built","text":"Led a team of 50 at a bank","kind":"built","source":"user","evidence":"GPU-accelerated infinite canvas and diagramming engine built with WebGL and React","confirmed":true}
+3.6 isPrivateAddress(::ffff:127.0.0.1) = true
+3.6 isPrivateAddress(::ffff:7f00:1) = false
+3.6 isPrivateAddress(::ffff:a9fe:a9fe) = false
+3.6 isPrivateAddress(::7f00:1) = false
+3.6 isPrivateAddress(64:ff9b::7f00:1) = false
+3.6 isPrivateAddress(198.18.0.1) = false

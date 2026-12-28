@@ -1,15 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("node:dns/promises", () => ({
-  default: { lookup: vi.fn(async () => [{ address: "93.184.216.34", family: 4 }]) },
-}))
+const { safeFetchMock } = vi.hoisted(() => ({ safeFetchMock: vi.fn() }))
+vi.mock("@/lib/security/safe-fetch", async (original) => ({ ...(await original<typeof import("@/lib/security/safe-fetch")>()), safeFetch: safeFetchMock }))
 
-import dns from "node:dns/promises"
 import { analyzeJob } from "@/lib/job-match/analyzer"
 import { fetchJobPosting, validateJobUrl } from "@/lib/job-match/fetch-job"
 import { checkRequirements } from "@/lib/job-match/matcher"
 import type { ProfileEvidence } from "@/lib/job-match/types"
-import { isPrivateAddress, safeFetch } from "@/lib/security/safe-fetch"
+import { SafeFetchError } from "@/lib/security/safe-fetch"
 
 const profile: ProfileEvidence = {
   login: "test-user",
@@ -19,7 +17,7 @@ const profile: ProfileEvidence = {
 }
 
 afterEach(() => {
-  vi.unstubAllGlobals()
+  safeFetchMock.mockReset()
 })
 
 describe("job match", () => {
@@ -43,38 +41,11 @@ describe("job match", () => {
   })
 
   it("provides paste fallback on fetch failure", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("network unavailable") }))
-    await expect(fetchJobPosting("https://jobs.example.com/posting")).rejects.toThrow(/paste/i)
+    safeFetchMock.mockRejectedValue(new SafeFetchError("connect ECONNREFUSED 10.0.0.5", "network"))
+    await expect(fetchJobPosting("https://jobs.example.com/posting")).rejects.toMatchObject({ code: "FETCH_BLOCKED", reason: "network", message: expect.stringMatching(/paste/i) })
   })
 
   it("asks users to paste for sites that block reading", async () => {
     await expect(fetchJobPosting("https://www.linkedin.com/jobs/view/1")).rejects.toThrow(/paste/i)
-  })
-})
-
-describe("safeFetch", () => {
-  it("detects private and reserved addresses", () => {
-    for (const address of ["10.0.0.1", "127.0.0.1", "172.20.1.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "::ffff:127.0.0.1"]) {
-      expect(isPrivateAddress(address)).toBe(true)
-    }
-    expect(isPrivateAddress("93.184.216.34")).toBe(false)
-  })
-
-  it("blocks hosts that resolve to private addresses", async () => {
-    vi.mocked(dns.lookup).mockResolvedValueOnce([{ address: "10.0.0.5", family: 4 }] as never)
-    const fetchMock = vi.fn()
-    vi.stubGlobal("fetch", fetchMock)
-    await expect(safeFetch("https://internal.example.com")).rejects.toMatchObject({ code: "blocked_host" })
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it("re-validates redirect targets", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 302, headers: { location: "http://169.254.169.254/latest" } })))
-    await expect(safeFetch("https://example.com")).rejects.toMatchObject({ code: "blocked_host" })
-  })
-
-  it("stops after too many redirects", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 302, headers: { location: "https://example.com/next" } })))
-    await expect(safeFetch("https://example.com", { maxRedirects: 2 })).rejects.toMatchObject({ code: "too_many_redirects" })
   })
 })

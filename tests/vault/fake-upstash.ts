@@ -1,4 +1,4 @@
-import type { FetchLike } from "@/lib/vault/upstash-store"
+import type { FetchLike } from "@/lib/kv/upstash"
 
 export const FAKE_URL = "https://fake-db-1234.upstash.io"
 export const FAKE_TOKEN = "test-token-not-a-secret"
@@ -23,10 +23,24 @@ export function createFakeUpstash(): FakeUpstash {
       case "GET":
         return { result: strings.get(args[0]) ?? null }
       case "SET":
+        if (args.includes("NX") && strings.has(args[0])) return { result: null }
         strings.set(args[0], args[1])
         return { result: "OK" }
       case "DEL":
-        return { result: strings.delete(args[0]) ? 1 : 0 }
+        return { result: args.filter((key) => [strings.delete(key), sets.delete(key)].includes(true)).length }
+      case "EVAL": {
+        // The two scripts in lib/kv/upstash.ts, told apart by the command they use.
+        const [script, , key, ...rest] = args
+        if (script.includes("INCR")) {
+          strings.set(key, String(Number(strings.get(key) ?? 0) + 1))
+          return { result: Number(strings.get(key)) }
+        }
+        const current = strings.get(key)
+        const version = current === undefined ? "" : String((JSON.parse(current) as { version?: number }).version)
+        if (version !== rest[0]) return { result: 0 }
+        strings.set(key, rest[1])
+        return { result: 1 }
+      }
       case "SADD": {
         const set = sets.get(args[0]) ?? new Set<string>()
         args.slice(1).forEach((member) => set.add(member))

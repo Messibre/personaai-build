@@ -6,6 +6,8 @@ import { getLLMClient } from "@/lib/llm"
 import { rewriteForJob } from "@/lib/rewrite/rewrite"
 import type { TailorDeps } from "./ports"
 
+export { usableVault } from "@/lib/vault/usable"
+
 /** The one place that connects the pipeline to real implementations. */
 export function getTailorDeps(): TailorDeps {
   return {

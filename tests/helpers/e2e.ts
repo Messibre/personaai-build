@@ -4,8 +4,14 @@ import path from "node:path"
 import { vi } from "vitest"
 import type { LLMClient, LLMGenerateRequest, LLMResult } from "@/lib/llm/types"
 import type { RewriteContext } from "@/lib/rewrite/context"
+import type { GenerateRequest, TaskEvent, UnconfirmedCounts } from "@/lib/applications/requests"
 import type { Draft } from "@/lib/schemas/draft"
+import type { JobProfile, ProjectPick } from "@/lib/schemas/job"
+import type { Gap } from "@/lib/schemas/tailor"
+import type { ContentSelection } from "@/lib/schemas/tailoring-preferences"
 import type { Vault } from "@/lib/schemas/vault"
+import { startSession } from "@/lib/session/session"
+import { createVault, loadVault, saveVault } from "@/lib/vault/repo"
 import { COLOR_SCHEMES, type ColorScheme } from "@/lib/types"
 import { draftFollowingLeads, readContextFromPrompt } from "../rewrite/helpers"
 
@@ -94,13 +100,100 @@ export function postRequest(route: string, body: unknown, headers: Record<string
   })
 }
 
-export function vaultRequest(method: "GET" | "PUT" | "DELETE", id: string, body?: unknown): [Request, { params: Promise<{ id: string }> }] {
-  const request = new Request(`http://localhost/api/vault/${id}`, {
-    method,
-    headers: { "content-type": "application/json", "x-forwarded-for": freshIp() },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  return [request, { params: Promise.resolve({ id }) }]
+export type RouteHandler = (request: Request) => Promise<Response>
+
+/** One browser with an open private link: it sends the session cookie, never a vault or a vault id. */
+export interface Browser {
+  vaultId: string
+  cookie: string
+  call(handler: RouteHandler, method: string, route: string, body?: unknown, headers?: Record<string, string>): Promise<Response>
+  vault(): Promise<Vault>
+  /** Saves like PUT /api/vault does: only on top of the version that was read. */
+  save(change: (vault: Vault) => Vault): Promise<Vault>
+}
+
+export async function openBrowser(start: Vault | string): Promise<Browser> {
+  const { stored, linkHash } = await createVault(typeof start === "string" ? start : start.person.name)
+  const vaultId = stored.vault.id
+  const cookie = (await startSession(new Request("http://localhost/"), { vaultId, linkHash })).split(";")[0]
+  const read = async () => {
+    const current = await loadVault(vaultId)
+    if (!current) throw new Error("the vault is gone")
+    return current
+  }
+  const browser: Browser = {
+    vaultId,
+    cookie,
+    call: (handler, method, route, body, headers = {}) =>
+      handler(
+        new Request(`http://localhost${route}`, {
+          method,
+          headers: { "content-type": "application/json", "x-forwarded-for": freshIp(), cookie, ...headers },
+          ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }),
+        }),
+      ),
+    vault: async () => (await read()).vault,
+    save: async (change) => {
+      const { vault, version } = await read()
+      const saved = await saveVault({ ...change(vault), id: vaultId }, version)
+      if (!saved.ok) throw new Error(`the vault was not saved: ${saved.code}`)
+      return saved.stored.vault
+    },
+  }
+  if (typeof start !== "string") await browser.save(() => start)
+  return browser
+}
+
+/** The user looked at every imported job title, school and tool list and pressed OK. Facts are left alone. */
+export function confirmDetails(vault: Vault): Vault {
+  return {
+    ...vault,
+    projects: vault.projects.map((item) => ({ ...item, detailsConfirmed: true })),
+    experience: vault.experience.map((item) => ({ ...item, confirmed: true })),
+    education: vault.education.map((item) => ({ ...item, confirmed: true })),
+  }
+}
+
+export interface Analysis {
+  job: JobProfile
+  gaps: Gap[]
+  picks: ProjectPick[]
+  unconfirmed: UnconfirmedCounts
+}
+
+/** Everything the user could tick, ticked. */
+export function selectEverything(vault: Vault): ContentSelection {
+  return {
+    experience: vault.experience.map((item) => item.id),
+    education: vault.education.map((item) => item.id),
+    contacts: [...vault.person.links, "email"],
+    github: true,
+  }
+}
+
+export function generateBody(vault: Vault, analysis: Pick<Analysis, "job" | "picks">, postingText: string, changes: Partial<GenerateRequest> = {}): GenerateRequest {
+  return {
+    requestId: crypto.randomUUID(),
+    postingText,
+    job: analysis.job,
+    picks: analysis.picks,
+    selection: selectEverything(vault),
+    template: TEMPLATE,
+    colorScheme: COLOR_SCHEME,
+    ...changes,
+  }
+}
+
+export async function readEvents(response: Response): Promise<TaskEvent[]> {
+  return (await response.text()).split("\n").filter(Boolean).map((line) => JSON.parse(line) as TaskEvent)
+}
+
+/** The id of the saved job. Fails with the events when the task did not finish. */
+export async function finishedId(response: Response): Promise<string> {
+  const events = await readEvents(response)
+  const last = events.at(-1)
+  if (last?.type !== "done") throw new Error(`the task did not finish: ${JSON.stringify(events)}`)
+  return last.applicationId
 }
 
 /** Local-dev env: file store in a fresh temp dir, gates open, no Upstash, not on Vercel. */
@@ -110,6 +203,8 @@ export function isolatedEnv(extra: Record<string, string> = {}): string {
   vi.stubEnv("VERCEL", "")
   vi.stubEnv("UPSTASH_REDIS_REST_URL", "")
   vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "")
+  vi.stubEnv("KV_REST_API_URL", "")
+  vi.stubEnv("KV_REST_API_TOKEN", "")
   vi.stubEnv("BETA_ACCESS_CODE", "")
   vi.stubEnv("ADMIN_TOKEN", "")
   vi.stubEnv("LLM_PROVIDER", "mock")

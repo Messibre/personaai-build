@@ -1,20 +1,22 @@
 import type { JobProfile, Requirement } from "@/lib/schemas/job"
 import type { Gap } from "@/lib/schemas/tailor"
 import type { Vault } from "@/lib/schemas/vault"
+import { usableVault } from "@/lib/vault/usable"
 import { adjacentSkillIds, buildEvidence, evidenceCovers, getSkill, requirementSkillId, type Evidence } from "./skills"
 
 /** Only confirmed facts and confirmed skills count as evidence. */
-export function confirmedEvidence(vault: Vault): Evidence {
+export function confirmedEvidence(whole: Vault): Evidence {
+  const vault = usableVault(whole)
   const texts: string[] = []
   for (const owner of [...vault.projects, ...vault.experience]) {
-    for (const fact of owner.facts) if (fact.confirmed) texts.push(fact.text)
+    for (const fact of owner.facts) texts.push(fact.text)
   }
-  for (const skill of vault.skills) if (skill.confirmed) texts.push(skill.name)
+  for (const skill of vault.skills) texts.push(skill.name)
   return buildEvidence(texts)
 }
 
 export function missingMessage(label: string): string {
-  return `The posting asks for ${label}. Nothing in your confirmed facts shows it. If you have done this, add it to your vault; otherwise leave it out.`
+  return `The posting asks for ${label}. Nothing in your confirmed facts shows it. If you have done this, add it to your work; otherwise leave it out.`
 }
 
 export function partialMessage(label: string, related: readonly string[]): string {

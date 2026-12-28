@@ -1,6 +1,7 @@
 import type { Draft, Sentence } from "@/lib/schemas/draft"
 import type { JobProfile, ProjectPick } from "@/lib/schemas/job"
 import type { Vault } from "@/lib/schemas/vault"
+import { usableVault } from "@/lib/vault/usable"
 import { e, safeUrl } from "@/lib/templates/shared/escape"
 import { jobKeywordWords, keywordOverlap, skillMatchesKeywords, stableSortByScore } from "./keywords"
 
@@ -83,12 +84,14 @@ function formatDates(start: string | undefined, end: string | undefined): string
   const from = clean(start)
   const to = clean(end)
   if (from && to) return `${from} - ${to}`
-  if (from) return `${from} - Present`
+  // A missing end means "not told". It never becomes "Present".
+  if (from) return `From ${from}`
   if (to) return to
   return undefined
 }
 
-export function buildResumeModel({ vault, draft, job, picks }: BuildResumeModelInput): ResumeModel {
+export function buildResumeModel({ vault: whole, draft, job, picks }: BuildResumeModelInput): ResumeModel {
+  const vault = usableVault(whole)
   const keywords = jobKeywordWords(job)
 
   const links: ResumeLink[] = []
@@ -123,7 +126,7 @@ export function buildResumeModel({ vault, draft, job, picks }: BuildResumeModelI
   }
 
   const experience: ResumeRole[] = vault.experience.map((role) => {
-    const confirmed = role.facts.filter((fact) => fact.confirmed && clean(fact.text))
+    const confirmed = role.facts.filter((fact) => clean(fact.text))
     const ordered = stableSortByScore(confirmed, (fact) => keywordOverlap(fact.text, keywords))
     return {
       company: clean(role.company),
@@ -137,7 +140,7 @@ export function buildResumeModel({ vault, draft, job, picks }: BuildResumeModelI
   const confirmedSkills: string[] = []
   for (const skill of vault.skills) {
     const name = clean(skill.name)
-    if (!skill.confirmed || !name || seenSkills.has(name.toLowerCase())) continue
+    if (!name || seenSkills.has(name.toLowerCase())) continue
     seenSkills.add(name.toLowerCase())
     confirmedSkills.push(name)
   }
@@ -146,7 +149,8 @@ export function buildResumeModel({ vault, draft, job, picks }: BuildResumeModelI
   const education: ResumeEducation[] = vault.education.map((item) => ({
     institution: clean(item.institution),
     degree: clean(item.degree) || undefined,
-    dates: formatDates(item.start, item.end),
+    // One year is enough for a school. "From" would say the study goes on.
+    dates: item.start && item.end ? formatDates(item.start, item.end) : clean(item.start) || clean(item.end) || undefined,
   }))
 
   return {
@@ -166,7 +170,7 @@ export function buildResumeModel({ vault, draft, job, picks }: BuildResumeModelI
 const RESUME_CSS = `
 *,*::before,*::after{box-sizing:border-box}
 html{font-size:11pt;-webkit-print-color-adjust:economy;print-color-adjust:economy}
-body{margin:0;padding:0.6in;background:#fff;color:#000;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;line-height:1.4}
+body{margin:0;padding:0.6in;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;line-height:1.4}
 main{max-width:7in;margin:0 auto}
 h1{font-size:1.9rem;line-height:1.15;margin:0 0 0.25rem}
 h2{font-size:0.85rem;letter-spacing:0.08em;text-transform:uppercase;margin:1.25rem 0 0.4rem;padding-bottom:0.15rem;border-bottom:1px solid #000}

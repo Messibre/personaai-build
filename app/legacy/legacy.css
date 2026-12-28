@@ -1,0 +1,78 @@
+/* Only for the old generator at /legacy. The main product does not use any of this. */
+:root {
+  --persona-accent: oklch(0.55 0.18 250);
+  --persona-glow: oklch(0.50 0.20 290);
+  --persona-bg: oklch(0.98 0.005 260);
+  --persona-surface: oklch(1 0 0);
+  --persona-surface-hover: oklch(0.97 0.005 260);
+  --persona-border: oklch(0.90 0.005 260);
+}
+.dark {
+  --persona-accent: oklch(0.75 0.15 195);
+  --persona-glow: oklch(0.70 0.18 250);
+  --persona-bg: oklch(0.12 0.01 260);
+  --persona-surface: oklch(0.16 0.01 260);
+  --persona-surface-hover: oklch(0.20 0.01 260);
+  --persona-border: oklch(0.26 0.01 260);
+}
+
+/* ===== Micro-interaction animations ===== */
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in-scale {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 0 0 var(--persona-accent); }
+  50% { box-shadow: 0 0 20px 4px color-mix(in oklch, var(--persona-accent) 30%, transparent); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes check-pop {
+  0% { transform: scale(0); }
+  50% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.4s ease-out both;
+}
+.animate-fade-in-scale {
+  animation: fade-in-scale 0.3s ease-out both;
+}
+.animate-shimmer {
+  background: linear-gradient(90deg, transparent 33%, color-mix(in oklch, var(--persona-accent) 10%, transparent) 50%, transparent 66%);
+  background-size: 200% 100%;
+  animation: shimmer 2s linear infinite;
+}
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
+.animate-check-pop {
+  animation: check-pop 0.3s ease-out both;
+}
+
+/* Stagger children animation */
+.stagger-children > * {
+  animation: fade-in-up 0.4s ease-out both;
+}
+.stagger-children > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-children > *:nth-child(2) { animation-delay: 60ms; }
+.stagger-children > *:nth-child(3) { animation-delay: 120ms; }
+.stagger-children > *:nth-child(4) { animation-delay: 180ms; }
+.stagger-children > *:nth-child(5) { animation-delay: 240ms; }
+.stagger-children > *:nth-child(6) { animation-delay: 300ms; }
+.stagger-children > *:nth-child(7) { animation-delay: 360ms; }
+.stagger-children > *:nth-child(8) { animation-delay: 420ms; }

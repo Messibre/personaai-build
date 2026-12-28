@@ -1,4 +1,5 @@
 import type { LLMClient, LLMGenerateRequest, LLMResult } from "./types"
+import { answerPipeline, askMockHook } from "./mock-pipeline"
 
 export type MockResponder =
   | LLMResult
@@ -71,6 +72,12 @@ export class MockClient implements LLMClient {
       }
       return this.normalizeResult(next)
     }
+
+    const scripted = await askMockHook(req)
+    if (scripted !== undefined) return this.normalizeResult(scripted)
+
+    const pipelineAnswer = answerPipeline(req)
+    if (pipelineAnswer !== undefined) return this.normalizeResult(pipelineAnswer)
 
     // Dynamic fixture selection based on system / prompt keywords
     const lowerPrompt = req.prompt.toLowerCase()

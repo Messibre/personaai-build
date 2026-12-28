@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { isRecord, readJsonBody } from "@/lib/api/read-json"
+import { isRecord, readJsonBody, readLimitedBody } from "@/lib/api/read-json"
 
 function jsonRequest(body: string, headers: Record<string, string> = {}) {
   return new Request("http://localhost/api/test", { method: "POST", body, headers })
@@ -42,5 +42,36 @@ describe("isRecord", () => {
     expect(isRecord([])).toBe(false)
     expect(isRecord(null)).toBe(false)
     expect(isRecord("str")).toBe(false)
+  })
+})
+
+describe("readLimitedBody", () => {
+  /** An upload that never ends. It counts what was really taken from it. */
+  function endless(headers: Record<string, string> = {}) {
+    const upload = { sent: 0, stopped: false }
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        upload.sent += 1_000
+        controller.enqueue(new Uint8Array(1_000))
+      },
+      cancel() {
+        upload.stopped = true
+      },
+    })
+    const init: RequestInit & { duplex: "half" } = { method: "POST", body, headers, duplex: "half" }
+    return { upload, request: new Request("http://localhost/api/test", init) }
+  }
+
+  it.each([{}, { "content-length": "10" }])("stops reading once it is over the limit, whatever Content-Length says: %o", async (headers) => {
+    const { upload, request } = endless(headers as Record<string, string>)
+    expect(await readLimitedBody(request, 5_000)).toBeNull()
+    expect(upload.stopped).toBe(true)
+    expect(upload.sent).toBeLessThan(10_000)
+  })
+
+  it("returns exactly the bytes that were sent, and nothing for an empty body", async () => {
+    const bytes = new Uint8Array([1, 2, 3, 250])
+    expect(await readLimitedBody(new Request("http://localhost/", { method: "POST", body: bytes }), 4)).toEqual(bytes)
+    expect(await readLimitedBody(new Request("http://localhost/"), 4)).toEqual(new Uint8Array())
   })
 })

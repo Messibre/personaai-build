@@ -6,12 +6,6 @@ import process from "node:process";
 
 const ROOT_DIR = process.cwd();
 
-// Files allowed to make user-influenced / dynamic fetches until L13 refactor
-const LEGACY_FETCH_ALLOWLIST = new Set([
-  path.normalize("app/api/notion/route.ts"),
-  path.normalize("app/api/ai-content/route.ts"),
-]);
-
 // Ignored directories when scanning
 const IGNORED_DIRS = new Set([
   "node_modules",
@@ -110,12 +104,11 @@ export function runBoundaryChecks(rootDir = ROOT_DIR) {
         arg.includes("generativelanguage.googleapis.com") ||
         arg.includes("notion.so/api");
 
-      if (isInternalApiCall || isKnownFixedProvider) {
-        continue;
-      }
+      // The one place that opens a page we published. It checks the host against *.vercel.app first.
+      const isPublishedPageCheck =
+        relPath === path.normalize("lib/publish/vercel.ts") && arg === "pageAddress, init";
 
-      // Check legacy allowlist (temporary until L13)
-      if (LEGACY_FETCH_ALLOWLIST.has(relPath)) {
+      if (isInternalApiCall || isKnownFixedProvider || isPublishedPageCheck) {
         continue;
       }
 

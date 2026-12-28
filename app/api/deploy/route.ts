@@ -1,4 +1,7 @@
+import { isRecord, readJsonBody } from "@/lib/api/read-json"
+import { legacyEnabled, publishingAllowed } from "@/lib/security/deployment"
 import { ONE_MINUTE_MS, whenEnabled, withGuards } from "@/lib/security/guard"
+import { limitResponse, takeDaily } from "@/lib/security/limits"
 import { createHash } from "crypto"
 
 const VERCEL_API = "https://api.vercel.com"
@@ -6,8 +9,7 @@ const VERCEL_API = "https://api.vercel.com"
 const teamId = process.env.VERCEL_TEAM_ID
 const teamQuery = teamId ? `?teamId=${encodeURIComponent(teamId)}` : ""
 
-const AUTH_ERROR =
-  "Vercel rejected VERCEL_TOKEN for this scope. Create a new token at vercel.com/account/tokens with access to your team (re-authenticate SAML if required) and update VERCEL_TOKEN (and optionally VERCEL_TEAM_ID)."
+const DEPLOY_FAILED = "The page could not be deployed. Please try again."
 
 interface DeployRequest {
   html: string
@@ -56,24 +58,29 @@ async function waitForReady(deploymentId: string, token: string, maxWaitMs = 900
 
 const MAX_HTML_BYTES = 2 * 1024 * 1024
 
-/** Spends VERCEL_TOKEN, so it is hidden unless explicitly enabled. */
+/** The JSON text is longer than the page, because quotes and line breaks are escaped. */
+const MAX_BODY_BYTES = 2 * MAX_HTML_BYTES
+
+/** Spends VERCEL_TOKEN and makes any page public, so it needs its own switch next to the ones for old and new publishing. */
 function isLegacyDeployEnabled(): boolean {
-  return process.env.ENABLE_LEGACY_DEPLOY === "true"
+  return legacyEnabled() && publishingAllowed() && process.env.ENABLE_LEGACY_DEPLOY === "true"
 }
 
-export const POST = whenEnabled(isLegacyDeployEnabled, withGuards(handlePost, { route: "deploy", max: 2, windowMs: ONE_MINUTE_MS }))
+export const POST = whenEnabled(isLegacyDeployEnabled, withGuards(handlePost, { route: "deploy", max: 2, windowMs: ONE_MINUTE_MS, paid: true }))
 
 async function handlePost(request: Request): Promise<Response> {
   try {
     const token = process.env.VERCEL_TOKEN
     if (!token) {
       return Response.json(
-        { error: "VERCEL_TOKEN not configured. Please add it in project settings." },
+        { error: "Deploying is not set up." },
         { status: 500 }
       )
     }
 
-    const { html, projectName = "portfolio" }: DeployRequest = await request.json()
+    const body = await readJsonBody(request, MAX_BODY_BYTES)
+    if (!body.ok) return body.response
+    const { html, projectName }: Partial<DeployRequest> = isRecord(body.data) ? body.data : {}
 
     if (typeof html !== "string" || html.length < 100) {
       return Response.json({ error: "Invalid HTML content" }, { status: 400 })
@@ -84,12 +91,15 @@ async function handlePost(request: Request): Promise<Response> {
     }
 
     // Clean slug: only lowercase letters and hyphens, max 52 chars
-    const safeName = projectName
+    const safeName = (typeof projectName === "string" ? projectName : "portfolio")
       .toLowerCase()
       .replace(/[^a-z0-9-]/g, "-")
       .replace(/-+/g, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 52) || "my-portfolio"
+
+    const allowed = await takeDaily("publish", { request, max: 5 })
+    if (!allowed.ok) return limitResponse(allowed)
 
     const files: { path: string; content: string }[] = [
       { path: "index.html", content: html },
@@ -118,16 +128,9 @@ async function handlePost(request: Request): Promise<Response> {
         body: content,
       })
 
-      if (uploadRes.status === 401 || uploadRes.status === 403) {
-        return Response.json({ error: AUTH_ERROR }, { status: 502 })
-      }
-
       if (!uploadRes.ok && uploadRes.status !== 409) {
-        const errText = await uploadRes.text()
-        return Response.json(
-          { error: `Failed to upload ${file.path}: ${errText}` },
-          { status: 500 }
-        )
+        console.error(`[deploy] upload failed status=${uploadRes.status}`)
+        return Response.json({ error: DEPLOY_FAILED }, { status: 502 })
       }
 
       fileInfos.push({ file: file.path, sha, size })
@@ -148,16 +151,9 @@ async function handlePost(request: Request): Promise<Response> {
       }),
     })
 
-    if (deployRes.status === 401 || deployRes.status === 403) {
-      return Response.json({ error: AUTH_ERROR }, { status: 502 })
-    }
-
     if (!deployRes.ok) {
-      const errData = await deployRes.json().catch(() => ({}))
-      return Response.json(
-        { error: errData.error?.message || `Deployment failed: ${deployRes.status}` },
-        { status: 500 }
-      )
+      console.error(`[deploy] create failed status=${deployRes.status}`)
+      return Response.json({ error: DEPLOY_FAILED }, { status: 502 })
     }
 
     const deployData = await deployRes.json()
@@ -175,7 +171,7 @@ async function handlePost(request: Request): Promise<Response> {
       ready: !!readyUrl,
     })
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Deployment failed"
-    return Response.json({ error: message }, { status: 500 })
+    console.error(`[deploy] failed error=${err instanceof Error ? err.name : "unknown"}`)
+    return Response.json({ error: DEPLOY_FAILED }, { status: 500 })
   }
 }

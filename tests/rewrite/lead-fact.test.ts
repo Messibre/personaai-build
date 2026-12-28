@@ -8,7 +8,7 @@ import {
   aiJob,
   aiPicks,
   leadFollowingClient,
-  loadAlexVault,
+  loadReviewedAlexVault as loadAlexVault,
   uxJob,
   uxPicks,
 } from "./helpers"

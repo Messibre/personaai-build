@@ -2,12 +2,13 @@ import { buildRewriteContext } from "@/lib/rewrite/context"
 import type { Draft } from "@/lib/schemas/draft"
 import type { JobProfile, ProjectPick } from "@/lib/schemas/job"
 import type { Fact, Vault } from "@/lib/schemas/vault"
-import { draftFollowingLeads, loadAlexVault, loadResumeOnlyVault, uxJob, uxPicks } from "../rewrite/helpers"
+import { draftFollowingLeads, loadAlexVault, loadResumeOnlyVault, loadReviewedAlexVault, loadReviewedResumeOnlyVault, uxJob, uxPicks } from "../rewrite/helpers"
 
-export { loadAlexVault, loadResumeOnlyVault, uxJob, uxPicks }
+export { loadAlexVault, loadResumeOnlyVault, loadReviewedAlexVault, loadReviewedResumeOnlyVault, uxJob, uxPicks }
 
 export function draftFor(vault: Vault, job: JobProfile, picks: ProjectPick[]): Draft {
-  return draftFollowingLeads(buildRewriteContext({ vault, job, picks }))
+  // Only word-for-word facts, so the draft stands without an AI check. A tagline never can.
+  return { ...draftFollowingLeads(buildRewriteContext({ vault, job, picks })), tagline: "" }
 }
 
 export function picksForAll(vault: Vault): ProjectPick[] {

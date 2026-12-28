@@ -4,7 +4,7 @@ import type { LLMClient, LLMError } from "./types"
 export interface StructuredRequest<T> {
   system?: string
   prompt: string
-  schema: z.ZodType<T, z.ZodTypeDef, unknown>
+  schema: z.ZodType<T>
   maxOutputTokens: number
   minTimeoutMs?: number
 }

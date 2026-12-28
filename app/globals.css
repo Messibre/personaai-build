@@ -3,99 +3,67 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* ===== LIGHT MODE (default) ===== */
+/*
+ * An editor's desk: warm paper, dark ink, a blue pencil for actions, green for "a fact supports this",
+ * and red pencil for text that was taken out. Colour is never the only sign.
+ */
 :root {
-  --background: oklch(0.98 0.005 260);
-  --foreground: oklch(0.15 0.01 260);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.15 0.01 260);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.15 0.01 260);
-  --primary: oklch(0.55 0.18 250);
-  --primary-foreground: oklch(0.98 0 0);
-  --secondary: oklch(0.94 0.01 260);
-  --secondary-foreground: oklch(0.25 0.01 260);
-  --muted: oklch(0.94 0.01 260);
-  --muted-foreground: oklch(0.50 0.02 260);
-  --accent: oklch(0.94 0.01 260);
-  --accent-foreground: oklch(0.15 0.01 260);
-  --destructive: oklch(0.55 0.22 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.90 0.005 260);
-  --input: oklch(0.90 0.005 260);
-  --ring: oklch(0.55 0.18 250);
-  --chart-1: oklch(0.60 0.18 250);
-  --chart-2: oklch(0.55 0.15 162);
-  --chart-3: oklch(0.50 0.20 290);
-  --chart-4: oklch(0.65 0.16 84);
-  --chart-5: oklch(0.62 0.20 25);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.97 0.005 260);
-  --sidebar-foreground: oklch(0.15 0.01 260);
-  --sidebar-primary: oklch(0.55 0.18 250);
-  --sidebar-primary-foreground: oklch(0.98 0 0);
-  --sidebar-accent: oklch(0.94 0.01 260);
-  --sidebar-accent-foreground: oklch(0.15 0.01 260);
-  --sidebar-border: oklch(0.90 0.005 260);
-  --sidebar-ring: oklch(0.55 0.18 250);
-
-  /* PersonaAI brand tokens - light */
-  --persona-accent: oklch(0.55 0.18 250);
-  --persona-glow: oklch(0.50 0.20 290);
-  --persona-bg: oklch(0.98 0.005 260);
-  --persona-surface: oklch(1 0 0);
-  --persona-surface-hover: oklch(0.97 0.005 260);
-  --persona-border: oklch(0.90 0.005 260);
+  color-scheme: light;
+  --background: oklch(0.967 0.012 88);
+  --foreground: oklch(0.245 0.018 65);
+  --card: oklch(0.99 0.006 88);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.43 0.155 263);
+  --primary-foreground: oklch(0.985 0.006 88);
+  --secondary: oklch(0.93 0.015 86);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.94 0.013 86);
+  --muted-foreground: oklch(0.45 0.02 68);
+  --accent: oklch(0.925 0.022 263);
+  --accent-foreground: oklch(0.33 0.12 263);
+  --destructive: oklch(0.49 0.175 28);
+  --destructive-foreground: oklch(0.985 0.006 88);
+  --border: oklch(0.86 0.018 84);
+  --input: oklch(0.6 0.022 72);
+  --ring: oklch(0.43 0.155 263);
+  --supported: oklch(0.43 0.095 156);
+  --supported-soft: oklch(0.93 0.035 150);
+  --caution: oklch(0.45 0.095 66);
+  --caution-soft: oklch(0.93 0.05 86);
+  --removed-soft: oklch(0.935 0.03 32);
+  --radius: 0.375rem;
 }
 
-/* ===== DARK MODE ===== */
 .dark {
-  --background: oklch(0.12 0.01 260);
-  --foreground: oklch(0.96 0 0);
-  --card: oklch(0.16 0.01 260);
-  --card-foreground: oklch(0.96 0 0);
-  --popover: oklch(0.16 0.01 260);
-  --popover-foreground: oklch(0.96 0 0);
-  --primary: oklch(0.75 0.15 195);
-  --primary-foreground: oklch(0.12 0.01 260);
-  --secondary: oklch(0.22 0.01 260);
-  --secondary-foreground: oklch(0.90 0 0);
-  --muted: oklch(0.22 0.01 260);
-  --muted-foreground: oklch(0.60 0.02 260);
-  --accent: oklch(0.22 0.01 260);
-  --accent-foreground: oklch(0.96 0 0);
-  --destructive: oklch(0.55 0.22 25);
-  --destructive-foreground: oklch(0.55 0.22 25);
-  --border: oklch(0.26 0.01 260);
-  --input: oklch(0.26 0.01 260);
-  --ring: oklch(0.75 0.15 195);
-  --chart-1: oklch(0.75 0.15 195);
-  --chart-2: oklch(0.70 0.12 162);
-  --chart-3: oklch(0.65 0.18 250);
-  --chart-4: oklch(0.80 0.14 84);
-  --chart-5: oklch(0.77 0.19 70);
-  --sidebar: oklch(0.14 0.01 260);
-  --sidebar-foreground: oklch(0.96 0 0);
-  --sidebar-primary: oklch(0.75 0.15 195);
-  --sidebar-primary-foreground: oklch(0.12 0.01 260);
-  --sidebar-accent: oklch(0.22 0.01 260);
-  --sidebar-accent-foreground: oklch(0.96 0 0);
-  --sidebar-border: oklch(0.26 0.01 260);
-  --sidebar-ring: oklch(0.75 0.15 195);
-
-  /* PersonaAI brand tokens - dark */
-  --persona-accent: oklch(0.75 0.15 195);
-  --persona-glow: oklch(0.70 0.18 250);
-  --persona-bg: oklch(0.12 0.01 260);
-  --persona-surface: oklch(0.16 0.01 260);
-  --persona-surface-hover: oklch(0.20 0.01 260);
-  --persona-border: oklch(0.26 0.01 260);
+  color-scheme: dark;
+  --background: oklch(0.21 0.012 68);
+  --foreground: oklch(0.925 0.014 86);
+  --card: oklch(0.25 0.013 68);
+  --primary: oklch(0.79 0.095 263);
+  --primary-foreground: oklch(0.2 0.03 263);
+  --secondary: oklch(0.3 0.014 68);
+  --muted: oklch(0.28 0.013 68);
+  --muted-foreground: oklch(0.74 0.018 82);
+  --accent: oklch(0.33 0.05 263);
+  --accent-foreground: oklch(0.91 0.04 263);
+  --destructive: oklch(0.76 0.12 28);
+  --destructive-foreground: oklch(0.2 0.03 28);
+  --border: oklch(0.37 0.015 70);
+  --input: oklch(0.6 0.02 74);
+  --ring: oklch(0.79 0.095 263);
+  --supported: oklch(0.79 0.11 156);
+  --supported-soft: oklch(0.31 0.04 156);
+  --caution: oklch(0.83 0.095 82);
+  --caution-soft: oklch(0.32 0.04 78);
+  --removed-soft: oklch(0.31 0.05 28);
 }
 
 @theme inline {
-  --font-sans: 'Geist', 'Geist Fallback';
-  --font-serif: 'Playfair Display', 'Georgia', serif;
-  --font-mono: 'Geist Mono', 'Geist Mono Fallback';
+  /* Text is what people read and send. Labels are the tool around it. */
+  --font-serif: var(--font-text), Georgia, 'Times New Roman', serif;
+  --font-sans: var(--font-label), system-ui, -apple-system, 'Segoe UI', sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -115,91 +83,74 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
+  --color-supported: var(--supported);
+  --color-supported-soft: var(--supported-soft);
+  --color-caution: var(--caution);
+  --color-caution-soft: var(--caution-soft);
+  --color-removed-soft: var(--removed-soft);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
   --radius-xl: calc(var(--radius) + 4px);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
 }
-
-/* ===== Micro-interaction animations ===== */
-@keyframes fade-in-up {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@keyframes fade-in-scale {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
-}
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-@keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 0 0 var(--persona-accent); }
-  50% { box-shadow: 0 0 20px 4px color-mix(in oklch, var(--persona-accent) 30%, transparent); }
-}
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
-}
-@keyframes check-pop {
-  0% { transform: scale(0); }
-  50% { transform: scale(1.2); }
-  100% { transform: scale(1); }
-}
-
-.animate-fade-in-up {
-  animation: fade-in-up 0.4s ease-out both;
-}
-.animate-fade-in-scale {
-  animation: fade-in-scale 0.3s ease-out both;
-}
-.animate-shimmer {
-  background: linear-gradient(90deg, transparent 33%, color-mix(in oklch, var(--persona-accent) 10%, transparent) 50%, transparent 66%);
-  background-size: 200% 100%;
-  animation: shimmer 2s linear infinite;
-}
-.animate-pulse-glow {
-  animation: pulse-glow 2s ease-in-out infinite;
-}
-.animate-float {
-  animation: float 3s ease-in-out infinite;
-}
-.animate-check-pop {
-  animation: check-pop 0.3s ease-out both;
-}
-
-/* Stagger children animation */
-.stagger-children > * {
-  animation: fade-in-up 0.4s ease-out both;
-}
-.stagger-children > *:nth-child(1) { animation-delay: 0ms; }
-.stagger-children > *:nth-child(2) { animation-delay: 60ms; }
-.stagger-children > *:nth-child(3) { animation-delay: 120ms; }
-.stagger-children > *:nth-child(4) { animation-delay: 180ms; }
-.stagger-children > *:nth-child(5) { animation-delay: 240ms; }
-.stagger-children > *:nth-child(6) { animation-delay: 300ms; }
-.stagger-children > *:nth-child(7) { animation-delay: 360ms; }
-.stagger-children > *:nth-child(8) { animation-delay: 420ms; }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
+  }
+  html {
+    @apply bg-background;
+    scroll-padding-bottom: 6rem;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-base text-foreground antialiased;
+    overflow-wrap: anywhere;
+  }
+  h1, h2, h3 {
+    @apply font-serif font-medium text-balance;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+}
+
+/* A sentence that a fact supports: a solid line under it. Text nobody could check: a dotted line. */
+@utility mark-supported {
+  text-decoration: underline 2px var(--supported);
+  text-underline-offset: 0.28em;
+}
+@utility mark-unchecked {
+  text-decoration: underline dotted 2px var(--caution);
+  text-underline-offset: 0.28em;
+}
+@utility mark-removed {
+  text-decoration: line-through 2px var(--destructive);
+}
+
+/* The line from a sentence down to its fact. Put it on the fact, right under the sentence. */
+@utility thread {
+  position: relative;
+  margin-inline-start: 0.75rem;
+  padding-inline-start: 1.75rem;
+  padding-block-start: 0.875rem;
+  &::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 0;
+    inline-size: 1.25rem;
+    block-size: 1.625rem;
+    border-inline-start: 2px solid var(--supported);
+    border-block-end: 2px solid var(--supported);
+    border-end-start-radius: 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

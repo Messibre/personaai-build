@@ -3,7 +3,7 @@ import { loadAlexVault } from "../rewrite/helpers"
 import { vaultSchema } from "@/lib/schemas/vault"
 import { tailoringPreferencesSchema, type TailoringPreferences } from "@/lib/schemas/tailoring-preferences"
 import { reconcilePreferences, reconcileSelection, restoreProjectChoices } from "@/lib/tailor/preferences"
-import { selectedVault } from "@/components/tailor/content-selection"
+import { selectedVault } from "@/lib/tailor/selected-vault"
 
 const preferences: TailoringPreferences = {
   postingText: "Private job context", company: "Private company", template: "terminal", colorScheme: "forest",

@@ -14,13 +14,14 @@
  *   1. the highest gain on requirements not yet covered by earlier picks (20 per must, 8 per nice),
  *   2. the highest score,
  *   3. the most confirmed facts,
- *   4. the earliest position in vault.projects.
+ *   4. the earliest position among the usable projects.
  *
  * Fallback: when no eligible project matches anything, return up to min(2, max) eligible projects
  * with the most confirmed facts (ties: earliest in vault.projects), matchedRequirementIds [].
  */
 import type { JobProfile, ProjectPick } from "@/lib/schemas/job"
-import type { Project, Vault } from "@/lib/schemas/vault"
+import type { Vault } from "@/lib/schemas/vault"
+import { usableVault } from "@/lib/vault/usable"
 import { buildEvidence, evidenceCovers } from "./skills"
 
 const MUST_WEIGHT = 20
@@ -37,10 +38,6 @@ interface Candidate {
   score: number
 }
 
-function confirmedTexts(project: Project): string[] {
-  return project.facts.filter((fact) => fact.confirmed).map((fact) => fact.text)
-}
-
 export function pickProjects(job: JobProfile, vault: Vault, opts: { max: number }): ProjectPick[] {
   const max = Math.max(0, Math.floor(opts.max))
   if (max === 0) return []
@@ -49,9 +46,8 @@ export function pickProjects(job: JobProfile, vault: Vault, opts: { max: number 
   const weight = (id: string) => (levelById.get(id) === "must" ? MUST_WEIGHT : NICE_WEIGHT)
 
   const candidates: Candidate[] = []
-  vault.projects.forEach((project, index) => {
-    const texts = confirmedTexts(project)
-    if (texts.length === 0) return
+  usableVault(vault).projects.forEach((project, index) => {
+    const texts = project.facts.map((fact) => fact.text)
     const evidence = buildEvidence(texts)
     const matched = job.requirements.filter((requirement) => evidenceCovers(requirement, evidence)).map((r) => r.id)
     const score = matched.reduce((sum, id) => sum + weight(id), 0) + Math.min(texts.length, FACT_CAP) * FACT_WEIGHT

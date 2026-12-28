@@ -1,0 +1,119 @@
+
+> personaai@0.1.0 verify /home/user/personaai-build
+> node scripts/verify.mjs
+
+=== Running PersonaAI Verification Suite (pnpm verify) ===
+
+[1/4] Running Lint...
+
+> personaai@0.1.0 lint /home/user/personaai-build
+> eslint .
+
+
+/home/user/personaai-build/app/api/ai-content/route.ts
+   47:10  warning  'sleep' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+  483:28  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  483:53  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  535:11  warning  'final' is never reassigned. Use 'const' instead                         prefer-const
+  535:34  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  561:28  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  561:53  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  604:28  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  604:53  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+
+/home/user/personaai-build/app/api/notion/route.ts
+   62:9   warning  'textParts' is never reassigned. Use 'const' instead  prefer-const
+  123:15  warning  'bodyText' is never reassigned. Use 'const' instead   prefer-const
+
+/home/user/personaai-build/components/portfolio/portfolio-editor.tsx
+  16:3  warning  'Minimize2' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+/home/user/personaai-build/components/wizard/step-customize.tsx
+  10:3   warning  'ArrowRight' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+  15:3   warning  'ImagePlus' is defined but never used. Allowed unused vars must match /^_/u   @typescript-eslint/no-unused-vars
+  20:10  warning  'Input' is defined but never used. Allowed unused vars must match /^_/u       @typescript-eslint/no-unused-vars
+
+/home/user/personaai-build/components/wizard/step-start.tsx
+  4:33  warning  'useRef' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+/home/user/personaai-build/components/wizard/wizard-shell.tsx
+  4:42  warning  'AIGeneratedContent' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+/home/user/personaai-build/hooks/use-toast.ts
+  18:7  warning  'actionTypes' is assigned a value but only used as a type. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+/home/user/personaai-build/lib/job-match/github-evidence.ts
+  23:10  warning  'text' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+/home/user/personaai-build/lib/templates/shared/sections/skills.ts
+  3:64  warning  'resumeText' is defined but never used. Allowed unused args must match /^_/u  @typescript-eslint/no-unused-vars
+
+/home/user/personaai-build/lib/templates/templates/bold-portrait.ts
+  21:64  warning  'heroTagline' is assigned a value but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+  21:77  warning  'targetRole' is assigned a value but never used. Allowed unused vars must match /^_/u   @typescript-eslint/no-unused-vars
+
+/home/user/personaai-build/lib/templates/templates/brutalist.ts
+  20:64  warning  'heroTagline' is assigned a value but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+  20:77  warning  'targetRole' is assigned a value but never used. Allowed unused vars must match /^_/u   @typescript-eslint/no-unused-vars
+
+/home/user/personaai-build/lib/templates/templates/designer-coder.ts
+  21:64  warning  'heroTagline' is assigned a value but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+  21:77  warning  'targetRole' is assigned a value but never used. Allowed unused vars must match /^_/u   @typescript-eslint/no-unused-vars
+
+/home/user/personaai-build/lib/templates/templates/glassmorphism.ts
+  20:64  warning  'heroTagline' is assigned a value but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+  20:77  warning  'targetRole' is assigned a value but never used. Allowed unused vars must match /^_/u   @typescript-eslint/no-unused-vars
+
+/home/user/personaai-build/lib/templates/templates/minimal-clean.ts
+  20:64  warning  'heroTagline' is assigned a value but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+  20:77  warning  'targetRole' is assigned a value but never used. Allowed unused vars must match /^_/u   @typescript-eslint/no-unused-vars
+
+/home/user/personaai-build/lib/templates/templates/pastel-creative.ts
+  21:64  warning  'heroTagline' is assigned a value but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+  21:77  warning  'targetRole' is assigned a value but never used. Allowed unused vars must match /^_/u   @typescript-eslint/no-unused-vars
+
+/home/user/personaai-build/lib/templates/templates/split-editorial.ts
+  21:64  warning  'heroTagline' is assigned a value but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+  21:77  warning  'targetRole' is assigned a value but never used. Allowed unused vars must match /^_/u   @typescript-eslint/no-unused-vars
+
+/home/user/personaai-build/lib/templates/templates/typographic.ts
+  21:64  warning  'heroTagline' is assigned a value but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+  21:77  warning  'targetRole' is assigned a value but never used. Allowed unused vars must match /^_/u   @typescript-eslint/no-unused-vars
+
+✖ 36 problems (0 errors, 36 warnings)
+  0 errors and 3 warnings potentially fixable with the `--fix` option.
+
+✔ Lint passed (3.8s)
+
+[2/4] Running TypeScript Check...
+
+> personaai@0.1.0 typecheck /home/user/personaai-build
+> tsc --noEmit
+
+✔ TypeScript Check passed (8.2s)
+
+[3/4] Running Unit & Security Tests...
+
+> personaai@0.1.0 test /home/user/personaai-build
+> vitest run
+
+
+ RUN  v5.0.5 /home/user/personaai-build
+
+
+ Test Files  70 passed (70)
+      Tests  894 passed (894)
+   Start at  08:12:08
+   Duration  5.49s (tests 38%, transform 30%, import 29%, worker 2%)
+
+    Isolate  70 workers spawned · ~88ms startup each (spawn + environment, per file)
+             at least ~1.96s faster with isolate: false — reuses workers across files instead of one per file
+
+✔ Unit & Security Tests passed (6.1s)
+
+[4/4] Running Boundary Check...
+[boundary-check] All architectural boundary checks passed.
+✔ Boundary Check passed (0.0s)
+
+✔ All verification steps passed successfully in 18.2s!
+

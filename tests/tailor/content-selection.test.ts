@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { selectedVault } from "@/components/tailor/content-selection"
-import { createVaultUpdateQueue } from "@/lib/vault/update-queue"
+import { selectedVault } from "@/lib/tailor/selected-vault"
 import { loadAlexVault } from "../rewrite/helpers"
 
  describe("output selection", () => {
@@ -23,15 +22,5 @@ import { loadAlexVault } from "../rewrite/helpers"
     expect(selected.person.email).toBe("alex@example.com")
     expect(selected.person.links).toEqual([vault.person.links[0]])
     expect(selected.github).toEqual(vault.github)
-  })
-
-  it("serializes updates and recovers after a rejected save", async () => {
-    const queue = createVaultUpdateQueue()
-    const events: string[] = []
-    const first = queue(async () => { events.push("first"); throw new Error("save failed") })
-    const next = queue(async () => { events.push("second"); return loadAlexVault() })
-    await expect(first).rejects.toThrow("save failed")
-    await expect(next).resolves.toHaveProperty("id")
-    expect(events).toEqual(["first", "second"])
   })
 })

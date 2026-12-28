@@ -1,3 +1,6 @@
 allowBuilds:
   canvas: false
   sharp: false
+# vitest still resolves a vite version with a critical advisory (GHSA-p4f5-76q4-ffq7).
+overrides:
+  vite: 8.4.6

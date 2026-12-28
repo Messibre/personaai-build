@@ -9,9 +9,11 @@ interface CopyButtonProps {
   text: string
   label?: string
   disabled?: boolean
+  /** True when copying is the main thing to do on the screen. */
+  main?: boolean
 }
 
-export function CopyButton({ text, label = "Copy", disabled = false }: CopyButtonProps) {
+export function CopyButton({ text, label = "Copy", disabled = false, main = false }: CopyButtonProps) {
   const [state, setState] = useState<CopyState>("idle")
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -29,11 +31,11 @@ export function CopyButton({ text, label = "Copy", disabled = false }: CopyButto
 
   return (
     <span className="inline-flex items-center gap-2">
-      <Button type="button" variant="outline" size="sm" onClick={copy} disabled={disabled}>
+      <Button type="button" variant={main ? "default" : "outline"} size={main ? "default" : "sm"} onClick={copy} disabled={disabled}>
         {label}
       </Button>
       <span role="status" aria-live="polite" className="text-sm text-muted-foreground">
-        {state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : ""}
+        {state === "copied" ? "Copied" : state === "failed" ? "Your browser did not allow it. Select the text and copy it yourself." : ""}
       </span>
     </span>
   )

@@ -7,7 +7,9 @@ export function rateLimitMessage(response: Pick<Response, "status" | "headers">)
   if (response.status !== 429) return null
   const seconds = Number.parseInt(response.headers.get("Retry-After") ?? "", 10)
   if (!Number.isFinite(seconds) || seconds <= 0) return "Too many requests. Please wait a moment and try again."
-  return `Too many requests. Please wait ${seconds} ${seconds === 1 ? "second" : "seconds"} and try again.`
+  // The limit for a day can be hours away. Nobody wants to read that in seconds.
+  const [amount, unit] = seconds < 90 ? [seconds, "second"] : seconds < 90 * 60 ? [Math.ceil(seconds / 60), "minute"] : [Math.ceil(seconds / 3600), "hour"]
+  return `Too many requests. Please wait ${amount} ${unit}${amount === 1 ? "" : "s"} and try again.`
 }
 
 /**
@@ -28,6 +30,15 @@ export async function guardedFetch(path: ApiPath, init: RequestInit = {}): Promi
     path,
     { ...init, headers },
   )
-  if (response.status === 401) notifyAccessRequired()
+  // "locked" is a 401 too, but that one needs the private link, not the code.
+  if (response.status === 401 && (await errorCode(response)) === "access_code") notifyAccessRequired()
   return response
+}
+
+async function errorCode(response: Response): Promise<unknown> {
+  try {
+    return ((await response.clone().json()) as { code?: unknown } | null)?.code
+  } catch {
+    return undefined
+  }
 }

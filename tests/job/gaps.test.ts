@@ -74,7 +74,7 @@ describe("detectGaps", () => {
   it("uses the exact missing message", () => {
     const gaps = detectGaps(jobOf([req("python", "Python", "nice")]), alex())
     expect(gaps[0].message).toBe(
-      "The posting asks for Python. Nothing in your confirmed facts shows it. If you have done this, add it to your vault; otherwise leave it out.",
+      "The posting asks for Python. Nothing in your confirmed facts shows it. If you have done this, add it to your work; otherwise leave it out.",
     )
   })
 

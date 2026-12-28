@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { createEmptyVault } from "@/lib/vault/ops"
+import { listApplications } from "@/lib/applications/store"
 import { loadAlexVault } from "../vault/helpers"
-import { COLOR_SCHEME, JOBS, TEMPLATE, isolatedEnv, json, postRequest, scriptedLLM, vaultRequest } from "../helpers/e2e"
+import { type Analysis, type Browser, JOBS, confirmDetails, generateBody, isolatedEnv, json, openBrowser, readEvents, scriptedLLM } from "../helpers/e2e"
 
 const holder = vi.hoisted(() => ({
   client: undefined as unknown,
@@ -19,85 +19,82 @@ vi.mock("@/lib/check/check-draft", async (importOriginal) => {
   }
 })
 
-import { GET as getVault, PUT as putVault } from "@/app/api/vault/[id]/route"
+import { GET as listRoute } from "@/app/api/applications/route"
 import { POST as analyze } from "@/app/api/tailor/analyze/route"
 import { POST as generate } from "@/app/api/tailor/generate/route"
 
-async function analysisFor(vault = loadAlexVault()) {
-  const response = await analyze(postRequest("/api/tailor/analyze", { vault, postingText: JOBS.ux }))
-  expect(response.status).toBe(200)
-  return { vault, ...(await json<{ job: unknown; picks: unknown[] }>(response)) }
+let browser: Browser
+
+const analyzeWith = (body: unknown = { postingText: JOBS.ux }, headers: Record<string, string> = {}) => browser.call(analyze, "POST", "/api/tailor/analyze", body, headers)
+
+async function readyBody() {
+  return generateBody(await browser.vault(), await json<Analysis>(await analyzeWith()), JOBS.ux)
 }
 
-async function generateWith(vault: ReturnType<typeof loadAlexVault>, job: unknown, picks: unknown[]) {
-  return generate(postRequest("/api/tailor/generate", { vault, job, picks, template: TEMPLATE, colorScheme: COLOR_SCHEME }))
+/** The task failed with a plain message, and there is nothing to open, copy or publish. */
+async function expectNothingShipped(response: Response, code: string): Promise<void> {
+  const events = await readEvents(response)
+  const last = events.at(-1)
+  expect(last).toMatchObject({ type: "error", code, retry: true })
+  expect(last?.type === "error" && last.error.length).toBeGreaterThan(10)
+  expect(events.some((event) => event.type === "done")).toBe(false)
+  expect(await listApplications(browser.vaultId)).toEqual([])
 }
 
 describe("J7: failure paths answer with clear errors and never ship unchecked text", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     isolatedEnv()
     holder.client = scriptedLLM().client
     holder.checkThrows = false
+    browser = await openBrowser(confirmDetails(loadAlexVault()))
   })
   afterEach(() => {
     vi.unstubAllEnvs()
   })
 
-  it("an LLM timeout during rewrite is a 5xx with an error code and no output", async () => {
-    const { vault, job, picks } = await analysisFor()
-    holder.client = scriptedLLM({ rewrite: () => ({ ok: false, error: { kind: "timeout", message: "timed out" } }) as never }).client
-    const response = await generateWith(vault, job, picks)
-    expect(response.status).toBeGreaterThanOrEqual(500)
-    const body = await json<Record<string, unknown>>(response)
-    expect(typeof body.error).toBe("string")
-    expect(body.portfolioHtml).toBeUndefined()
-    expect(body.draft).toBeUndefined()
+  it("an LLM timeout during rewrite ends in a clear error, saves nothing, and the same request works later", async () => {
+    const body = await readyBody()
+    holder.client = scriptedLLM({ rewrite: () => ({ ok: false, error: { kind: "timeout" } }) }).client
+    await expectNothingShipped(await browser.call(generate, "POST", "/api/tailor/generate", body), "ai_down")
+
+    holder.client = scriptedLLM().client
+    const again = await readEvents(await browser.call(generate, "POST", "/api/tailor/generate", body))
+    expect(again.at(-1)).toEqual({ type: "done", applicationId: body.requestId })
   })
 
-  it("a throwing checker means nothing is shipped (no portfolio, no draft)", async () => {
-    const { vault, job, picks } = await analysisFor()
+  it("a throwing checker means nothing is shipped or saved", async () => {
+    const body = await readyBody()
     holder.checkThrows = true
-    const response = await generateWith(vault, job, picks)
-    expect(response.status).toBeGreaterThanOrEqual(500)
-    const body = await json<Record<string, unknown>>(response)
-    expect(body.portfolioHtml).toBeUndefined()
-    expect(body.resumeHtml).toBeUndefined()
-    expect(body.draft).toBeUndefined()
+    await expectNothingShipped(await browser.call(generate, "POST", "/api/tailor/generate", body), "check_failed")
   })
 
   it("rate limiting answers 429 with Retry-After", async () => {
-    const vault = loadAlexVault()
     let limited: Response | undefined
     for (let attempt = 0; attempt < 60 && !limited; attempt += 1) {
-      const response = await analyze(postRequest("/api/tailor/analyze", { vault, postingText: JOBS.ux }, { "x-forwarded-for": "203.0.113.7" }))
+      const response = await analyzeWith(undefined, { "x-forwarded-for": "203.0.113.7" })
       if (response.status === 429) limited = response
       else expect(response.status).toBe(200)
     }
     expect(limited).toBeDefined()
-    expect(Number(limited!.headers.get("Retry-After"))).toBeGreaterThan(0)
+    expect(Number(limited?.headers.get("Retry-After"))).toBeGreaterThan(0)
   })
 
-  it("the beta gate answers 401 when a code is configured and missing", async () => {
+  it("the beta gate answers 401 when a code is configured and missing, even with an open session", async () => {
     vi.stubEnv("BETA_ACCESS_CODE", "letmein-e2e")
-    const response = await analyze(postRequest("/api/tailor/analyze", { vault: loadAlexVault(), postingText: JOBS.ux }))
-    expect(response.status).toBe(401)
+    expect((await analyzeWith()).status).toBe(401)
   })
 
-  it("vault routes answer 501 on Vercel without Upstash, and work with a file store locally", async () => {
-    const vault = createEmptyVault("Store Check")
+  it("job routes answer 503 on Vercel without Upstash, and work with a file store locally", async () => {
     vi.stubEnv("VERCEL", "1")
-    const onVercel = await putVault(...vaultRequest("PUT", vault.id, vault))
-    expect(onVercel.status).toBe(501)
-    expect(await json(onVercel)).toMatchObject({ error: "Vault storage is not available on this deployment." })
-    expect((await getVault(...vaultRequest("GET", vault.id))).status).toBe(501)
-
+    for (const response of [await analyzeWith(), await browser.call(listRoute, "GET", "/api/applications")]) {
+      expect(response.status).toBe(503)
+      expect(await json(response)).toMatchObject({ code: "storage_down" })
+    }
     vi.stubEnv("VERCEL", "")
-    expect((await putVault(...vaultRequest("PUT", vault.id, vault))).status).toBe(200)
+    expect((await analyzeWith()).status).toBe(200)
   })
 
   it("oversized bodies answer 413", async () => {
-    const huge = JSON.stringify({ vault: loadAlexVault(), postingText: "x".repeat(1_100_000) })
-    const response = await analyze(postRequest("/api/tailor/analyze", huge))
-    expect(response.status).toBe(413)
+    expect((await analyzeWith({ postingText: "x".repeat(1_100_000) })).status).toBe(413)
   })
 })

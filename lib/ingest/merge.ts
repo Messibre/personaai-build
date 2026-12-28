@@ -1,8 +1,8 @@
-import { nextTimestamp } from "@/lib/vault/ops"
+import { DEFAULT_VAULT_NAME, nextTimestamp } from "@/lib/vault/ops"
 import type { Education, Experience, Fact, Project, Skill, Vault } from "@/lib/schemas/vault"
 
 export const MAX_IMPORT_REPOS = 6
-export const DEFAULT_VAULT_NAME = "New vault"
+export { DEFAULT_VAULT_NAME }
 
 export interface ImportBundle {
   projects?: Project[]
@@ -56,7 +56,7 @@ function collectFactIds(vault: Vault): Set<string> {
 
 /**
  * Pure: returns a new vault and leaves the input untouched. Existing data is never dropped,
- * existing facts keep their confirmed state, and merging the same bundle twice changes nothing.
+ * everything new arrives unconfirmed, confirmed things keep their text and state, and merging the same bundle twice changes nothing.
  */
 export function mergeImport(vault: Vault, imported: ImportBundle, options: MergeOptions = {}): Vault {
   let changed = false
@@ -68,23 +68,29 @@ export function mergeImport(vault: Vault, imported: ImportBundle, options: Merge
     const index = projects.findIndex((project) => key(project.name) === key(incoming.name))
     if (index === -1) {
       const facts = adoptFacts([], incoming.facts, usedIds)
-      projects.push({ ...structuredClone(incoming), facts })
+      projects.push({ ...structuredClone(incoming), detailsConfirmed: false, facts })
       changed = true
       continue
     }
 
     const current = projects[index]
     const newFacts = adoptFacts(current.facts, incoming.facts, usedIds)
-    const techs = unionStrings(current.techs, incoming.techs)
+    const hasDetails = current.techs.length > 0 || current.url !== undefined || current.primaryLanguage !== undefined || current.stats !== undefined
+    // Details are confirmed as one set. New ones would either pass as confirmed or undo what the user confirmed, so they stay out.
+    const detailsLocked = current.detailsConfirmed === true && hasDetails
+    const techs = detailsLocked ? current.techs : unionStrings(current.techs, incoming.techs)
     const fills: Partial<Project> = {}
-    if (current.url === undefined && incoming.url !== undefined) fills.url = incoming.url
-    if (current.primaryLanguage === undefined && incoming.primaryLanguage !== undefined) {
+    if (!detailsLocked && current.url === undefined && incoming.url !== undefined) fills.url = incoming.url
+    if (!detailsLocked && current.primaryLanguage === undefined && incoming.primaryLanguage !== undefined) {
       fills.primaryLanguage = incoming.primaryLanguage
     }
-    if (current.stats === undefined && incoming.stats !== undefined) fills.stats = incoming.stats
+    if (!detailsLocked && current.stats === undefined && incoming.stats !== undefined) fills.stats = incoming.stats
     if (current.sourceSnapshot === undefined && incoming.sourceSnapshot !== undefined) {
       fills.sourceSnapshot = structuredClone(incoming.sourceSnapshot)
     }
+
+    const newDetails = techs !== current.techs || fills.url !== undefined || fills.primaryLanguage !== undefined || fills.stats !== undefined
+    if (newDetails) fills.detailsConfirmed = false
 
     if (newFacts.length > 0 || techs !== current.techs || Object.keys(fills).length > 0) {
       projects[index] = { ...current, ...fills, techs, facts: [...current.facts, ...newFacts] }
@@ -97,7 +103,7 @@ export function mergeImport(vault: Vault, imported: ImportBundle, options: Merge
       (entry) => key(entry.company) === key(incoming.company) && key(entry.title) === key(incoming.title),
     )
     if (index === -1) {
-      result.experience.push({ ...structuredClone(incoming), facts: adoptFacts([], incoming.facts, usedIds) })
+      result.experience.push({ ...structuredClone(incoming), confirmed: false, facts: adoptFacts([], incoming.facts, usedIds) })
       changed = true
       continue
     }
@@ -122,7 +128,7 @@ export function mergeImport(vault: Vault, imported: ImportBundle, options: Merge
     const k = `${key(incoming.institution)}|${key(incoming.degree)}`
     if (educationKeys.has(k)) continue
     educationKeys.add(k)
-    result.education.push(structuredClone(incoming))
+    result.education.push({ ...structuredClone(incoming), confirmed: false })
     changed = true
   }
 
@@ -133,7 +139,7 @@ export function mergeImport(vault: Vault, imported: ImportBundle, options: Merge
 
   const personName = imported.personName?.trim()
   if (personName && result.person.name === DEFAULT_VAULT_NAME && personName !== DEFAULT_VAULT_NAME) {
-    result = { ...result, person: { ...result.person, name: personName.slice(0, 200) } }
+    result = { ...result, person: { ...result.person, name: personName.slice(0, 200), nameConfirmed: false } }
     changed = true
   }
 
